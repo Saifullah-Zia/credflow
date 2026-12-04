@@ -1,0 +1,22 @@
+# Secrets and patient data – never commit
+backend/.env
+backend/credflow.db
+backend/storage/
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+
+# Node
+frontend/node_modules/
+frontend/.next/
+frontend/next-env.d.ts
+*.tsbuildinfo
+
+# Backups and copies that contain the database, documents or .env
+backups/
+*.zip
+*.dump
+.env
+*.env

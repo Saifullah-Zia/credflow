@@ -1,0 +1,155 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CredFlow AI – picture testing guide</title><style>
+:root{--brand:#0F766E;--ink:#0F172A;--mute:#475569;--line:#E2E8F0}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,Segoe UI,system-ui,sans-serif;background:#F5F7F9;color:var(--ink);line-height:1.5}
+header{background:#0B1F2A;color:#fff;padding:28px 32px}header h1{margin:0 0 6px;font-size:26px}header p{margin:0;color:#CBD5E1}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 24px 80px}
+.flow{display:flex;align-items:stretch;gap:0;margin:8px 0 24px;flex-wrap:wrap}
+.flow a{flex:1;min-width:150px;background:#fff;border:2px solid var(--brand);border-radius:14px;padding:14px;text-align:center;color:var(--ink);text-decoration:none;font-weight:600}
+.flow a:hover{background:#F0FDFA}.flow a .ic{font-size:26px;display:block}.flow a small{display:block;color:var(--mute);font-weight:500}
+.flow .arr{display:flex;align-items:center;padding:0 8px;font-size:26px;color:var(--brand)}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.box h2{margin:0 0 8px;font-size:18px}
+.prog{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;display:flex;gap:14px;align-items:center}
+.bar{flex:1;height:12px;background:#F1F5F9;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--brand);transition:width .3s}
+.phase{margin:34px 0 12px;display:flex;gap:10px;align-items:center}.phase h2{margin:0;font-size:22px}
+.phase .num{background:var(--brand);color:#fff;border-radius:99px;padding:2px 12px;font-weight:700}
+.step{display:grid;grid-template-columns:330px 1fr;gap:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.step.done{border-color:#86EFAC;background:#F0FDF4}
+.step h3{margin:0 0 10px;font-size:17px;display:flex;gap:10px;align-items:center}
+.step h3 .n{background:#EF4444;color:#fff;border-radius:99px;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;margin:10px 0 4px}
+.do .lbl{color:#B91C1C}.see .lbl{color:#166534}
+ol,ul{margin:0;padding-left:20px}li{margin:3px 0}
+code{background:#F1F5F9;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:13px}
+.step img{width:100%;border:1px solid var(--line);border-radius:10px;cursor:zoom-in;display:block}
+.tick{margin-top:14px;display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}.tick input{width:20px;height:20px;accent-color:var(--brand)}
+.note{background:#FEF3C7;border:1px solid #FDE68A;border-radius:10px;padding:12px 14px;margin-top:10px}
+@media(max-width:900px){.step{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>CredFlow AI – test it yourself, step by step</h1><p>Follow the pictures from top to bottom. The <b style="color:#FCA5A5">red box</b> in each picture shows what to click or type. Takes about 15 minutes.</p></header>
+<div class="prog"><b id="pt">0 of 21 steps done</b><div class="bar"><i id="pb"></i></div><button onclick="if(confirm('Clear all ticks?')){localStorage.removeItem('cfg');load()}">Start over</button></div>
+<div class="wrap">
+<div class="box"><h2>The order</h2><div class="flow"><a href="#p1"><span class="ic">🔑</span>1. Sign in<small>2 steps</small></a><span class="arr">→</span><a href="#p2"><span class="ic">👀</span>2. Look around<small>3 steps</small></a><span class="arr">→</span><a href="#p3"><span class="ic">➕</span>3. Add a provider<small>6 steps</small></a><span class="arr">→</span><a href="#p4"><span class="ic">🔁</span>4. One enrollment, start to finish<small>8 steps</small></a><span class="arr">→</span><a href="#p5"><span class="ic">✅</span>5. Final checks<small>2 steps</small></a></div>
+<b>Before you start you need:</b><ul>
+<li>The app started with <code>start.bat</code> (two black windows stay open).</li>
+<li>The test files in <code>D:\AI credentialing\test-documents</code> (6 fake PDFs).</li>
+<li>Fresh sample data – if you tested before, reset first (see the end of this page).</li></ul>
+<div class="note">Click any picture to see it full size. Tick <b>Done – it matches</b> after each step; your ticks are remembered in this browser.</div></div>
+<div class="phase" id="p1"><span class="num">Part 1</span><h2>🔑 Sign in</h2></div><div class="step" id="s1">
+ <div><h3><span class="n">1</span>Open the app and sign in</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Double-click <b>start.bat</b> in the <code>AI credentialing</code> folder. Two black windows open – leave them open. The browser opens by itself.</li><li>Email: <code>admin@yourcompany.com</code></li><li>Password: <code>ChangeMe123!</code></li><li>Click <b>Continue</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>The Dashboard opens (next picture).</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="1"> Done – it matches</label></div>
+ <a href="docs/guide-images/01-login.jpg" target="_blank"><img src="docs/guide-images/01-login.jpg" alt="Screenshot for step 1: Open the app and sign in" loading="lazy"></a>
+</div><div class="step" id="s2">
+ <div><h3><span class="n">2</span>Read the Dashboard</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Just look – nothing to click yet.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>5 number boxes: <b>50 · 9 · 4 · 12 · 5</b></li><li><b>Your work queue</b> starts with red <b>Signature</b> items.</li><li>A yellow bar says <b>Demo AI mode</b> – that is normal without an API key.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="2"> Done – it matches</label></div>
+ <a href="docs/guide-images/02-dashboard.jpg" target="_blank"><img src="docs/guide-images/02-dashboard.jpg" alt="Screenshot for step 2: Read the Dashboard" loading="lazy"></a>
+</div><div class="phase" id="p2"><span class="num">Part 2</span><h2>👀 Look around</h2></div><div class="step" id="s3">
+ <div><h3><span class="n">3</span>Open a provider</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Providers</b> in the left menu.</li><li>Click the row <b>Dr. Sara Malik</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>5 doctors in the list.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="3"> Done – it matches</label></div>
+ <a href="docs/guide-images/03-providers.jpg" target="_blank"><img src="docs/guide-images/03-providers.jpg" alt="Screenshot for step 3: Open a provider" loading="lazy"></a>
+</div><div class="step" id="s4">
+ <div><h3><span class="n">4</span>See the hidden SSN</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Look at the SSN – it is hidden.</li><li>Click <b>Reveal</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Before clicking: SSN <code>•••-••-4821</code>, date of birth <code>••/••/1984</code>.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="4"> Done – it matches</label></div>
+ <a href="docs/guide-images/04-profile.jpg" target="_blank"><img src="docs/guide-images/04-profile.jpg" alt="Screenshot for step 4: See the hidden SSN" loading="lazy"></a>
+</div><div class="step" id="s5">
+ <div><h3><span class="n">5</span>SSN is shown – and recorded</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>(Optional) Click <b>Settings &amp; security</b> and scroll to <b>Audit log</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>SSN <code>123-45-4821</code> and date of birth <code>03/14/1984</code> appear.</li><li>The audit log shows <b>Revealed SSN/DOB for Dr. Sara Malik</b> with your name and time.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="5"> Done – it matches</label></div>
+ <a href="docs/guide-images/05-revealed.jpg" target="_blank"><img src="docs/guide-images/05-revealed.jpg" alt="Screenshot for step 5: SSN is shown – and recorded" loading="lazy"></a>
+</div><div class="phase" id="p3"><span class="num">Part 3</span><h2>➕ Add a provider</h2></div><div class="step" id="s6">
+ <div><h3><span class="n">6</span>Step 1 of 4 – basic info</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Providers → + Add provider</b>.</li><li>Name <code>Dr. Test Provider</code>, Specialty <code>Internal Medicine</code>, NPI <code>1000000004</code>, State <code>TX</code>, any email.</li><li>Click <b>Next: upload documents</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Try NPI <code>123</code> first: you get <b>NPI must be 10 digits.</b> That is correct.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="6"> Done – it matches</label></div>
+ <a href="docs/guide-images/06-add-info.jpg" target="_blank"><img src="docs/guide-images/06-add-info.jpg" alt="Screenshot for step 6: Step 1 of 4 – basic info" loading="lazy"></a>
+</div><div class="step" id="s7">
+ <div><h3><span class="n">7</span>Step 2 of 4 – upload documents</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Open the folder <code>D:\AI credentialing\test-documents</code> in File Explorer.</li><li>Select all 6 PDF files and <b>drag them into the dashed box</b> (or click <b>Choose files</b>).</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>The files are fake samples made for testing.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="7"> Done – it matches</label></div>
+ <a href="docs/guide-images/07-upload.jpg" target="_blank"><img src="docs/guide-images/07-upload.jpg" alt="Screenshot for step 7: Step 2 of 4 – upload documents" loading="lazy"></a>
+</div><div class="step" id="s8">
+ <div><h3><span class="n">8</span>Files are saved</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Next: check AI results (6)</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>6 lines with a <b>green dot</b> and <b>Saved</b>.</li><li>Each file is recognised: license, DEA, board certification, malpractice COI, CAQH, CV.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="8"> Done – it matches</label></div>
+ <a href="docs/guide-images/08-uploaded.jpg" target="_blank"><img src="docs/guide-images/08-uploaded.jpg" alt="Screenshot for step 8: Files are saved" loading="lazy"></a>
+</div><div class="step" id="s9">
+ <div><h3><span class="n">9</span>Step 3 of 4 – check the values</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>In demo mode you type the numbers yourself (with the API key, AI fills them).</li><li>Click a file name to open the PDF and copy its number and expiry date:</li><li>License <code>TX-Q99001</code> · DEA <code>FT0000017</code> · Board <code>ABIM-TEST-4410</code> · Malpractice <code>POL-TEST-77812</code> · CAQH: only the date</li><li>Date of birth <code>05/17/1985</code></li><li>Click <b>Looks right – next</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Orange boxes = values to check.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="9"> Done – it matches</label></div>
+ <a href="docs/guide-images/09-review.jpg" target="_blank"><img src="docs/guide-images/09-review.jpg" alt="Screenshot for step 9: Step 3 of 4 – check the values" loading="lazy"></a>
+</div><div class="step" id="s10">
+ <div><h3><span class="n">10</span>Step 4 of 4 – choose payers</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Leave all 10 payers ticked.</li><li>Click <b>Create provider</b>.</li></ol></div>
+  <label class="tick"><input type="checkbox" data-s="10"> Done – it matches</label></div>
+ <a href="docs/guide-images/10-payers.jpg" target="_blank"><img src="docs/guide-images/10-payers.jpg" alt="Screenshot for step 10: Step 4 of 4 – choose payers" loading="lazy"></a>
+</div><div class="step" id="s11">
+ <div><h3><span class="n">11</span>Provider is created</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Nothing to do – just check.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Message: <b>Provider created – AI pre-filled 10 applications</b>.</li><li>All 10 payers show <b>AI pre-filled</b>.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="11"> Done – it matches</label></div>
+ <a href="docs/guide-images/11-created.jpg" target="_blank"><img src="docs/guide-images/11-created.jpg" alt="Screenshot for step 11: Provider is created" loading="lazy"></a>
+</div><div class="phase" id="p4"><span class="num">Part 4</span><h2>🔁 One enrollment, start to finish</h2></div><div class="step" id="s12">
+ <div><h3><span class="n">12</span>Open Sara Malik → Cigna</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Payer enrollments</b> in the menu.</li><li>In the row <b>Dr. Sara Malik</b>, column <b>Cigna</b>, click <b>Not started</b>.</li><li>Click <b>Pre-fill application</b>.</li></ol></div>
+  <label class="tick"><input type="checkbox" data-s="12"> Done – it matches</label></div>
+ <a href="docs/guide-images/12-enroll-start.jpg" target="_blank"><img src="docs/guide-images/12-enroll-start.jpg" alt="Screenshot for step 12: Open Sara Malik → Cigna" loading="lazy"></a>
+</div><div class="step" id="s13">
+ <div><h3><span class="n">13</span>Application is pre-filled</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Mark as sent for signature</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li><b>Application data</b> is filled: name, NPI, License # <code>TX-M10147</code>, DEA, CAQH ID…</li><li>Tax ID and Practice address are red (empty) until you fill <b>Settings → Practice details</b>. That is correct.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="13"> Done – it matches</label></div>
+ <a href="docs/guide-images/13-prefilled.jpg" target="_blank"><img src="docs/guide-images/13-prefilled.jpg" alt="Screenshot for step 13: Application is pre-filled" loading="lazy"></a>
+</div><div class="step" id="s14">
+ <div><h3><span class="n">14</span>Mark it submitted</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Submission date: pick a date <b>40 days ago</b> (Oct 24, 2026).</li><li>Note: <code>Confirmation 12345</code></li><li>Click <b>Mark signed &amp; submitted</b>.</li></ol></div>
+  <label class="tick"><input type="checkbox" data-s="14"> Done – it matches</label></div>
+ <a href="docs/guide-images/14-submit.jpg" target="_blank"><img src="docs/guide-images/14-submit.jpg" alt="Screenshot for step 14: Mark it submitted" loading="lazy"></a>
+</div><div class="step" id="s15">
+ <div><h3><span class="n">15</span>Record a status check</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Type <code>In review, no missing items</code>.</li><li>Click <b>Record status check</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>The header says <b>Submitted … (day 40)</b>.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="15"> Done – it matches</label></div>
+ <a href="docs/guide-images/15-check.jpg" target="_blank"><img src="docs/guide-images/15-check.jpg" alt="Screenshot for step 15: Record a status check" loading="lazy"></a>
+</div><div class="step" id="s16">
+ <div><h3><span class="n">16</span>A follow-up email is drafted</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Follow-ups</b> in the menu.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Message: <b>No decision after 30 days – a follow-up email was drafted for approval</b>.</li><li>Stage is now <b>Follow-up due</b>, and the draft email is shown.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="16"> Done – it matches</label></div>
+ <a href="docs/guide-images/16-drafted.jpg" target="_blank"><img src="docs/guide-images/16-drafted.jpg" alt="Screenshot for step 16: A follow-up email is drafted" loading="lazy"></a>
+</div><div class="step" id="s17">
+ <div><h3><span class="n">17</span>Approve the email</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Find <b>Dr. Sara Malik → Cigna</b>.</li><li>(Optional) Click <b>Make it firmer</b> – the text then asks for a reply within <b>5 business days</b>.</li><li>Click <b>Approve &amp; copy</b>.</li><li>Open Notepad and press <b>Ctrl + V</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>The email moves to <b>History</b> as <b>Approved</b>.</li><li>The email text is pasted in Notepad.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="17"> Done – it matches</label></div>
+ <a href="docs/guide-images/17-followups.jpg" target="_blank"><img src="docs/guide-images/17-followups.jpg" alt="Screenshot for step 17: Approve the email" loading="lazy"></a>
+</div><div class="step" id="s18">
+ <div><h3><span class="n">18</span>Record the approval</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Go back to <b>Payer enrollments → Sara Malik → Cigna</b> (now <b>Submitted</b>).</li><li>Click <b>Approved…</b></li><li>Payer provider ID <code>CIG-55501</code>, pick an effective date.</li><li>Click <b>Save approval</b>.</li></ol></div>
+  <label class="tick"><input type="checkbox" data-s="18"> Done – it matches</label></div>
+ <a href="docs/guide-images/18-approve.jpg" target="_blank"><img src="docs/guide-images/18-approve.jpg" alt="Screenshot for step 18: Record the approval" loading="lazy"></a>
+</div><div class="step" id="s19">
+ <div><h3><span class="n">19</span>Done!</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Nothing to do – just check.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Green <b>Approved</b>, payer ID <b>CIG-55501</b> and the effective date at the top.</li><li><b>Enrollment complete</b>.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="19"> Done – it matches</label></div>
+ <a href="docs/guide-images/19-approved.jpg" target="_blank"><img src="docs/guide-images/19-approved.jpg" alt="Screenshot for step 19: Done!" loading="lazy"></a>
+</div><div class="phase" id="p5"><span class="num">Part 5</span><h2>✅ Final checks</h2></div><div class="step" id="s20">
+ <div><h3><span class="n">20</span>Expiring documents</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Expirables</b> in the menu.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li><b>Next 30 days (3)</b>: Ahmed Raza – DEA (18 days), Sara Malik – license (21 days), and your Test Provider – license (25 days).</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="20"> Done – it matches</label></div>
+ <a href="docs/guide-images/20-expirables.jpg" target="_blank"><img src="docs/guide-images/20-expirables.jpg" alt="Screenshot for step 20: Expiring documents" loading="lazy"></a>
+</div><div class="step" id="s21">
+ <div><h3><span class="n">21</span>The board shows the result</h3>
+  <div class="do"><div class="lbl">▶ Do this</div><ol><li>Click <b>Payer enrollments</b>.</li></ol></div><div class="see"><div class="lbl">✔ You should see</div><ul><li>Row <b>Dr. Sara Malik</b>: <b>Cigna</b> is green <b>Approved</b>.</li></ul></div>
+  <label class="tick"><input type="checkbox" data-s="21"> Done – it matches</label></div>
+ <a href="docs/guide-images/21-board.jpg" target="_blank"><img src="docs/guide-images/21-board.jpg" alt="Screenshot for step 21: The board shows the result" loading="lazy"></a>
+</div>
+<div class="box" style="margin-top:30px"><h2>🎉 Finished</h2>
+<p>If every step matched, the app works. If something looked different, send me the <b>step number</b> and what you saw (a screenshot helps).</p>
+<p><b>Reset to clean sample data</b> (to test again): open the <code>backend</code> folder, click the address bar, type <code>cmd</code>, press Enter, then run:<br>
+<code>.venv\Scripts\python.exe -m app.seed --reset</code></p></div>
+</div>
+<script>
+function load(){const s=JSON.parse(localStorage.getItem('cfg')||'{}');document.querySelectorAll('[data-s]').forEach(c=>{c.checked=!!s[c.dataset.s];c.closest('.step').classList.toggle('done',c.checked)});upd()}
+function upd(){const c=[...document.querySelectorAll('[data-s]')],d=c.filter(x=>x.checked).length;document.getElementById('pt').textContent=d+' of '+c.length+' steps done';document.getElementById('pb').style.width=(d/c.length*100)+'%'}
+document.addEventListener('change',e=>{if(!e.target.dataset.s)return;const s=JSON.parse(localStorage.getItem('cfg')||'{}');s[e.target.dataset.s]=e.target.checked;localStorage.setItem('cfg',JSON.stringify(s));e.target.closest('.step').classList.toggle('done',e.target.checked);upd()});
+load();
+</script></body></html>

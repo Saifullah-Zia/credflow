@@ -1,0 +1,198 @@
+import json
+from collections import defaultdict
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import ai, mailer, portals
+from ..db import get_db
+from ..models import AIUsage, AuditLog, FollowUp, Task, User
+from ..payers import PAYER_INFO, AI_MODELS, CDS_STATES, DISCLOSURES, DOC_TYPES, MEDICAID_STATES, PAYERS, PLAYBOOKS, STAGES, STEP_OWNERS
+from ..security import admin_user, client_ip, current_user, hash_password
+from ..services import DEFAULT_SETTINGS, all_settings, audit, get_setting, iso, log, set_setting
+
+router = APIRouter(prefix="/api", tags=["admin"])
+
+
+@router.get("/meta")
+def meta(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    s = all_settings(db)
+    return {
+        "payers": PAYERS, "payer_info": PAYER_INFO, "stages": STAGES, "playbooks": PLAYBOOKS, "step_owners": STEP_OWNERS, "medicaid_states": MEDICAID_STATES,
+        "doc_types": DOC_TYPES, "models": AI_MODELS, "ai_live": ai.ai_live(), "settings": s,
+        "model_name": AI_MODELS.get(s["ai_model"], AI_MODELS["sonnet"])["name"],
+        "apply_steps": portals.APPLY_STEPS, "payer_links": {j: [portals._l(x) for x in v] for j, v in portals.PAYER_LINKS.items()},
+        "disclosure_questions": DISCLOSURES, "cds_states": sorted(CDS_STATES),
+        "email_live": mailer.email_live(), "email_from": mailer.email_from(),
+        "payer_emails": [get_setting(db, f"payer_email_{j}") for j in range(len(PAYERS))],
+        "pending_followups": db.scalar(select(func.count()).select_from(FollowUp).where(FollowUp.status == "pending")) or 0,
+        "my_tasks": db.scalar(select(func.count()).select_from(Task).where(Task.status == "open", Task.assignee_id == user.id)) or 0,
+    }
+
+
+class SettingsIn(BaseModel):
+    ai_model: str | None = None
+    mask_sensitive: bool | None = None
+    require_mfa: bool | None = None
+    company_name: str | None = None
+    default_tin: str | None = None
+    default_address: str | None = None
+
+
+@router.patch("/settings")
+def update_settings(body: SettingsIn, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    for k, v in body.model_dump(exclude_unset=True).items():
+        if v is None or k not in DEFAULT_SETTINGS:
+            continue
+        if k == "ai_model" and v not in AI_MODELS:
+            raise HTTPException(400, "Unknown model")
+        value = ("true" if v else "false") if isinstance(v, bool) else str(v).strip()
+        set_setting(db, k, value)
+        audit(db, user.name, f'Changed setting "{k}" to {value}', client_ip(request))
+    db.commit()
+    return all_settings(db)
+
+
+@router.get("/users")
+def users(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    return [{"id": u.id, "name": u.name, "email": u.email, "role": u.role, "mfa_enabled": u.mfa_enabled, "active": u.active,
+             "last_active": iso(u.last_active), "locked": bool(u.locked_until and (u.locked_until if u.locked_until.tzinfo else u.locked_until.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc))} for u in db.scalars(select(User).order_by(User.name))]
+
+
+class UserIn(BaseModel):
+    name: str
+    email: str
+    role: str = "specialist"
+    password: str
+
+
+@router.post("/users")
+def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    email = body.email.strip().lower()
+    if "@" not in email:
+        raise HTTPException(400, "Enter a valid email")
+    if db.scalar(select(User).where(func.lower(User.email) == email)):
+        raise HTTPException(400, "A user with this email already exists")
+    if len(body.password) < 10:
+        raise HTTPException(400, "Temporary password needs at least 10 characters")
+    u = User(name=body.name.strip(), email=email, role="admin" if body.role == "admin" else "specialist", password_hash=hash_password(body.password))
+    db.add(u)
+    audit(db, user.name, f"Added team member {u.name} ({u.role})", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{uid}/toggle-active")
+def toggle_user(uid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "User not found")
+    if u.id == user.id:
+        raise HTTPException(400, "You cannot deactivate yourself")
+    u.active = not u.active
+    audit(db, user.name, f"{'Re-activated' if u.active else 'Deactivated'} {u.name}", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{uid}/reset-mfa")
+def reset_mfa(uid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "User not found")
+    u.mfa_enabled, u.totp_secret_enc = False, None
+    audit(db, user.name, f"Reset two-factor for {u.name}", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/users/{uid}/unlock")
+def unlock_user(uid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "User not found")
+    u.failed_logins, u.locked_until = 0, None
+    audit(db, user.name, f"Unlocked sign-in for {u.name}", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+@router.get("/daily")
+def daily_status(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    raw = get_setting(db, "last_daily_summary")
+    return {"last_run": get_setting(db, "last_daily_run"), "summary": json.loads(raw) if raw else None}
+
+
+@router.post("/daily/run")
+def daily_run(request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    from .. import jobs
+    summary = jobs.run_daily(f"Daily check (run by {user.name})")
+    audit(db, user.name, "Ran the daily check by hand", client_ip(request))
+    db.commit()
+    return summary
+
+
+@router.get("/audit")
+def audit_log(limit: int = 100, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.scalars(select(AuditLog).order_by(AuditLog.id.desc()).limit(min(limit, 500))).all()
+    return [{"at": iso(a.at), "who": a.who, "action": a.action, "ip": a.ip} for a in rows]
+
+
+@router.get("/ai-usage")
+def ai_usage(db: Session = Depends(get_db), user: User = Depends(current_user)):
+    rows = db.scalars(select(AIUsage).order_by(AIUsage.at)).all()
+    months: dict[str, float] = defaultdict(float)
+    purposes: dict[str, dict] = defaultdict(lambda: {"calls": 0, "cost": 0.0})
+    for r in rows:
+        at = r.at if r.at.tzinfo else r.at.replace(tzinfo=timezone.utc)
+        months[at.strftime("%Y-%m")] += r.cost_usd
+        purposes[r.purpose]["calls"] += 1
+        purposes[r.purpose]["cost"] += r.cost_usd
+    return {
+        "total": sum(r.cost_usd for r in rows), "calls": len(rows),
+        "months": [{"month": m, "cost": c} for m, c in sorted(months.items())][-12:],
+        "purposes": [{"purpose": k, **v} for k, v in purposes.items()],
+        "this_month": months.get(datetime.now(timezone.utc).strftime("%Y-%m"), 0.0),
+    }
+
+
+# ============ Email ============
+class EmailIn(BaseModel):
+    to: str
+    subject: str
+    body: str
+
+
+@router.post("/email/send")
+def send_email(body: EmailIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """Send an email a person has reviewed in the app (renewal requests, CAQH reminders)."""
+    try:
+        rcpts = mailer.send_email(body.to, body.subject, body.body, get_setting(db, "company_name"))
+    except mailer.MailError as err:
+        raise HTTPException(502, str(err))
+    to = ", ".join(rcpts)
+    log(db, user.name, f"Emailed {to}: {body.subject.strip()}")
+    audit(db, user.name, f"Sent email to {to}: {body.subject.strip()}", client_ip(request))
+    db.commit()
+    return {"ok": True, "to": rcpts}
+
+
+class TestEmailIn(BaseModel):
+    to: str = ""
+
+
+@router.post("/email/test")
+def test_email(body: TestEmailIn, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    to = body.to or mailer.email_from()
+    try:
+        rcpts = mailer.send_email(to, "CredFlow AI test email",
+                                  f"This is a test from CredFlow AI, sent by {user.name}.\n\nIf you can read this, email sending works.",
+                                  get_setting(db, "company_name"))
+    except mailer.MailError as err:
+        raise HTTPException(502, str(err))
+    audit(db, user.name, f"Sent test email to {', '.join(rcpts)}", client_ip(request))
+    db.commit()
+    return {"ok": True, "to": rcpts}

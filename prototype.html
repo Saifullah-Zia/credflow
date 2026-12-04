@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CredFlow AI – Credentialing Automation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F5F7F9;--card:#fff;--line:#E2E8F0;--soft:#F8FAFC;--ink:#0F172A;--mute:#475569;--brand:#0F766E;--brandSoft:#F0FDFA;--side:#0B1F2A;--side2:#134E4A}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+button,input,select,textarea{font-family:inherit;font-size:14px}
+.app{display:flex;min-height:100vh}
+nav.sidebar{width:236px;background:var(--side);color:#CBD5E1;padding:20px 14px;display:flex;flex-direction:column;gap:3px;flex-shrink:0;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;gap:10px;align-items:center;color:#fff;font-weight:700;font-size:18px;padding:0 8px 20px}
+nav.sidebar a{color:#CBD5E1;padding:10px 12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;text-decoration:none}
+nav.sidebar a.on,nav.sidebar a:hover{background:var(--side2);color:#fff}
+.count{background:#F59E0B;color:#1F2937;border-radius:999px;font-size:11px;font-weight:700;padding:1px 7px}
+.navfoot{margin-top:auto;font-size:12px;line-height:1.6;background:#12303D;padding:12px;border-radius:10px}
+.navfoot b{color:#fff}
+.shell{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 28px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topbar .crumbs{flex:1;color:var(--mute);font-size:13px}
+.topbar .crumbs a{color:var(--mute)}
+.topbar .menuBtn{display:none}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--side2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+main{padding:24px 28px 48px;display:flex;flex-direction:column;gap:18px;max-width:1400px;width:100%}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:18px}h3{margin:0;font-size:15px}
+.sub{margin:4px 0 0;color:var(--mute)}
+.pagehead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.btn{min-height:40px;padding:0 14px;border-radius:9px;border:1px solid #CBD5E1;background:#fff;font-weight:600;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.btn.primary:hover{background:#115E59}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.danger{color:#B91C1C}
+.btn.sm{min-height:32px;padding:0 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.card .head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pad{padding:16px 18px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi{padding:14px 16px}.kpi .l{font-size:13px;color:var(--mute)}.kpi .v{font-size:26px;font-weight:700;margin-top:6px}
+.kpi a{color:inherit;text-decoration:none}
+.split{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.split>.main{flex:3 1 540px;min-width:0}.split>.aside{flex:2 1 320px;min-width:0}
+table{border-collapse:collapse;width:100%}
+th,td{padding:11px 14px;border-bottom:1px solid #F1F5F9;text-align:left;vertical-align:middle}
+th{background:var(--soft);color:var(--mute);font-weight:600;font-size:12px}
+tr.click{cursor:pointer}tr.click:hover td{background:#FAFCFD}
+.scroll{overflow-x:auto}
+.muted{color:var(--mute)}.small{font-size:12px}
+.chip{display:inline-block;border-radius:999px;padding:4px 10px;font-weight:600;font-size:11.5px;white-space:nowrap;border:0}
+a.chip{text-decoration:none}
+.s0{background:#F1F5F9;color:#334155}.s1{background:#CCFBF1;color:#115E59}.s2{background:#FEE2E2;color:#991B1B}.s3{background:#DBEAFE;color:#1E40AF}.s4{background:#FEF3C7;color:#92400E}.s5{background:#DCFCE7;color:#166534}
+.red{background:#FEE2E2;color:#991B1B}.amber{background:#FEF3C7;color:#92400E}.green{background:#DCFCE7;color:#166534}.blue{background:#DBEAFE;color:#1E40AF}.gray{background:#F1F5F9;color:#334155}.teal{background:#CCFBF1;color:#115E59}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex-shrink:0}
+.list{display:flex;flex-direction:column}
+.item{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid #F1F5F9}
+.item:last-child{border-bottom:0}
+.item .grow{flex:1;min-width:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;border:0;padding:12px 14px;font-weight:600;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:12.5px;color:var(--mute);font-weight:500}
+.field input,.field select,.field textarea{height:40px;border:1px solid #CBD5E1;border-radius:8px;padding:0 10px;background:#fff;color:var(--ink)}
+.field textarea{height:auto;padding:10px;line-height:1.5;resize:vertical}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.kv div span{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+.kv div b{font-weight:600}
+.kv div span.src{display:inline-block;margin:4px 0 0;color:var(--brand)}
+.src{font-size:11px;color:var(--brand);background:var(--brandSoft);border-radius:6px;padding:2px 6px;margin-left:6px;font-weight:500}
+.stepper{display:flex;gap:0;overflow-x:auto;padding:16px 18px}
+.step{flex:1;min-width:110px;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;font-size:12px;color:var(--mute);text-align:center}
+.step::before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:2px;background:var(--line);z-index:0}
+.step:first-child::before{display:none}
+.step .n{width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #CBD5E1;display:flex;align-items:center;justify-content:center;font-weight:700;z-index:1}
+.step.done .n{background:var(--brand);border-color:var(--brand);color:#fff}.step.done::before,.step.cur::before{background:var(--brand)}
+.step.cur .n{border-color:var(--brand);color:var(--brand)}.step.cur{color:var(--ink);font-weight:600}
+.email{border:1px solid #99F6E4;background:var(--brandSoft);border-radius:10px;padding:12px;line-height:1.55;white-space:pre-line}
+.bar{height:10px;border-radius:999px;background:#F1F5F9;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand)}
+.drop{border:2px dashed #CBD5E1;border-radius:12px;padding:26px;text-align:center;color:var(--mute);background:var(--soft)}
+.ai{display:flex;gap:10px;align-items:center;padding:10px 0}
+.spin{width:16px;height:16px;border:2px solid #99F6E4;border-top-color:var(--brand);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid #F1F5F9}
+.toggle input{width:20px;height:20px;accent-color:var(--brand)}
+.matrix th,.matrix td{text-align:center;padding:9px 6px}
+.matrix th.p,.matrix td.p{text-align:left;padding-left:16px;white-space:nowrap}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.legend span{display:flex;align-items:center;gap:5px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.show{opacity:1}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(180deg,#0B1F2A 0,#0B1F2A 45%,var(--bg) 45%)}
+.login .card{width:100%;max-width:420px;padding:28px;display:flex;flex-direction:column;gap:16px}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+@media(max-width:900px){
+ nav.sidebar{position:fixed;left:-260px;z-index:20;transition:left .2s}
+ nav.sidebar.open{left:0}
+ .topbar .menuBtn{display:inline-flex}
+ .g4,.g5{grid-template-columns:repeat(2,minmax(0,1fr))}.g3,.kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+ main{padding:16px}.topbar{padding:10px 16px}
+}
+@media(max-width:560px){.g2,.g3,.kv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============ DATA (sample) ============ */
+const PAYERS=['Medicare','Medicaid','UnitedHealthcare','Aetna','Cigna','BCBS','Humana','Molina','Ambetter','Tricare'];
+const MEDICAID_STATES={TX:['Texas Medicaid','TMHP – Provider Enrollment and Management System (PEMS)'],CA:['Medi-Cal','PAVE portal'],FL:['Florida Medicaid','AHCA Medicaid provider enrollment portal'],NY:['New York Medicaid','eMedNY enrollment'],IL:['Illinois Medicaid','IMPACT portal']};
+const PB=[
+ {type:'Government',channel:'PECOS (online)',portal:'pecos.cms.hhs.gov – processed by your Medicare Administrative Contractor (MAC)',verified:true,
+  prereq:['NPI active in NPPES','PECOS login (I&A account)','Group enrolled with CMS-855B if benefits are reassigned to a group'],
+  forms:['CMS-855I – individual provider','CMS-855B – group (only if the group is new)','CMS-588 – EFT (only if new)','Reassignment of benefits to the group'],
+  docs:['State medical license','Board certification / training','Group IRS letter (CP575) if new group','Voided check or bank letter for EFT'],
+  steps:['AI fills all 855I answers from the master profile','Provider e-signs in PECOS','Specialist submits in PECOS','AI tracks MAC status and flags any development request','PTAN and effective date recorded; revalidation date tracked'],
+  timeline:'Roughly 30–60+ days; varies by MAC',followup:'Check every 14 days; answer MAC requests before their deadline',recred:'Revalidation generally every 5 years (CMS)'},
+ {type:'Government',channel:'State Medicaid portal',portal:'Different for every state – see state list',verified:false,
+  prereq:['NPI','Many states expect Medicare enrollment details first','Some provider types: fingerprints or site visit'],
+  forms:['State online enrollment application','State disclosure / ownership forms','EFT and W-9'],
+  docs:['State medical license','DEA (if prescribing)','Board certification','Malpractice COI','W-9'],
+  steps:['AI fills the state application from the master profile','Provider signs state attestation','Specialist submits on the state portal','AI tracks the state portal and flags requests','Medicaid ID recorded – unlocks Medicaid managed care plans'],
+  timeline:'Varies by state (often 30–90 days)',followup:'Check every 14 days',recred:'Revalidation per state rules (commonly every 3–5 years)'},
+ {type:'Commercial',channel:'Onboard Pro (UHC Provider Portal)',portal:'UnitedHealthcare Provider Portal → Onboard Pro, sign in with One Healthcare ID',verified:true,
+  prereq:['CAQH profile complete and attested','UHC authorized to view CAQH','For Community Plan (Medicaid): state Medicaid ID first'],
+  forms:['Onboard Pro request (pulls data from CAQH)','Contract (sent after credentialing)'],
+  docs:['Everything already in CAQH','W-9','Malpractice COI'],
+  steps:['AI checks CAQH is current and UHC is authorized','Provider re-attests CAQH if due','Specialist submits request in Onboard Pro','AI checks Onboard Pro status weekly','Credentialed → contract signed → effective date recorded'],
+  timeline:'Varies; status visible in Onboard Pro',followup:'Weekly status check in Onboard Pro',recred:'Recredentialing about every 3 years'},
+ {type:'Commercial',channel:'Aetna request for participation',portal:'Aetna Provider Onboarding Center → Join our network; Availity once participating',verified:true,
+  prereq:['CAQH profile complete and attested','Aetna authorized in CAQH'],
+  forms:['Online request for participation','Contract (credentialing starts after signed contract)'],
+  docs:['Everything already in CAQH'],
+  steps:['AI checks CAQH and fills the participation request','Provider signs contract when it arrives','Specialist submits request','AI follows up with Aetna credentialing','Effective date recorded'],
+  timeline:'About 60–90 days after signed contract (Aetna)',followup:'Every 21 days',recred:'Recredentialing about every 3 years'},
+ {type:'Commercial',channel:'Cigna credentialing request',portal:'Cigna for HCP – credentialing request',verified:false,
+  prereq:['CAQH profile complete and attested','Cigna authorized in CAQH'],forms:['Online credentialing request','Contract'],docs:['Everything already in CAQH'],
+  steps:['AI checks CAQH and fills the request','Provider signs contract','Specialist submits request','AI follows up','Effective date recorded'],
+  timeline:'Commonly 60–90 days',followup:'Every 21 days',recred:'About every 3 years'},
+ {type:'Commercial',channel:'State BCBS plan (often via Availity)',portal:'Depends on the state Blue plan',verified:false,
+  prereq:['CAQH complete','Know which state Blue plan covers the practice'],forms:['Plan-specific enrollment request','Contract'],docs:['Everything already in CAQH'],
+  steps:['AI identifies the state plan and fills its request','Provider signs','Specialist submits on the plan portal','AI follows up','Effective date recorded'],
+  timeline:'Varies by plan',followup:'Every 21 days',recred:'About every 3 years'},
+ {type:'Commercial',channel:'CAQH + Humana contract request',portal:'Humana provider site → Join our network; status in Availity Essentials',verified:true,
+  prereq:['CAQH ProView required – grant Humana access','For Medicaid plans: state Medicaid ID first'],forms:['Humana contract application'],docs:['Everything in CAQH'],
+  steps:['AI checks CAQH and Humana access','Provider re-attests CAQH if due','Specialist submits contract request','AI checks Availity status','Effective date recorded'],
+  timeline:'Varies by market',followup:'Every 21 days',recred:'About every 3 years'},
+ {type:'Commercial',channel:'Molina plan portal (Medicaid / Marketplace)',portal:'State Molina plan',verified:false,
+  prereq:['CAQH complete','State Medicaid ID for Medicaid lines'],forms:['Plan enrollment request','Contract'],docs:['Everything in CAQH'],
+  steps:['AI fills plan request','Provider signs','Specialist submits','AI follows up','Effective date recorded'],
+  timeline:'Varies by state',followup:'Every 21 days',recred:'About every 3 years'},
+ {type:'Commercial',channel:'Ambetter state plan (Marketplace)',portal:'State Ambetter plan provider site',verified:false,
+  prereq:['CAQH complete'],forms:['Plan enrollment request','Contract'],docs:['Everything in CAQH'],
+  steps:['AI fills plan request','Provider signs','Specialist submits','AI follows up','Effective date recorded'],
+  timeline:'Varies by state',followup:'Every 21 days',recred:'About every 3 years'},
+ {type:'Government',channel:'Regional TRICARE contractor',portal:'East region: Humana Military · West region: TriWest',verified:false,
+  prereq:['NPI','Medicare enrollment details usually requested'],forms:['Regional contractor application'],docs:['License','Board certification','Malpractice COI','W-9'],
+  steps:['AI fills the regional application','Provider signs','Specialist submits on contractor portal','AI follows up','Effective date recorded'],
+  timeline:'Varies by region',followup:'Every 21 days',recred:'Per contractor'}];
+const STAGES=['Not started','AI pre-filled','Needs signature','Submitted','Follow-up due','Approved'];
+const MODELS={sonnet:{name:'Claude Sonnet 5.5',i:2,o:10},haiku:{name:'Claude Haiku 5.5',i:0.10,o:0.50},opus:{name:'Claude Opus 5.5',i:4,o:20}};
+const DOC_TYPES=['CV','State medical license','DEA certificate','Board certification','Malpractice COI','CAQH attestation'];
+
+function mkDocs(lic,dea,board,coi,caqh,st){return [
+ {type:'CV',file:'CV.pdf',no:'—',exp:null},
+ {type:'State medical license',file:'License_'+st+'.pdf',no:st+'-M'+(10000+lic*7),exp:lic},
+ {type:'DEA certificate',file:'DEA.pdf',no:'F'+(1000000+dea*13),exp:dea},
+ {type:'Board certification',file:'Board_cert.pdf',no:'ABMS-'+(2000+board),exp:board},
+ {type:'Malpractice COI',file:'COI.pdf',no:'POL-'+(50000+coi),exp:coi},
+ {type:'CAQH attestation',file:'CAQH.pdf',no:'—',exp:caqh}];}
+
+let S={
+ user:null,model:'sonnet',tab:'profile',filter:'',stageFilter:'all',docFilter:'all',
+ security:{mfa:true,fieldEnc:true,audit:true,approve:true,mask:true},
+ providers:[
+  {id:'p1',name:'Dr. Sara Malik',spec:'Internal Medicine',npi:'1234567890',state:'TX',email:'sara.malik@example.com',phone:'(555) 201-1001',ssn:'4821',dob:'03/14/1984',caqh:'14820391',docs:mkDocs(21,400,900,200,80,'TX')},
+  {id:'p2',name:'Dr. James Ortiz',spec:'Psychiatry',npi:'1987654321',state:'FL',email:'james.ortiz@example.com',phone:'(555) 201-1002',ssn:'7314',dob:'09/02/1979',caqh:'15533207',docs:mkDocs(300,45,700,150,34,'FL')},
+  {id:'p3',name:'Dr. Emily Chen',spec:'Family Medicine',npi:'1478523690',state:'CA',email:'emily.chen@example.com',phone:'(555) 201-1003',ssn:'2290',dob:'11/21/1988',caqh:'16610458',docs:mkDocs(500,600,1000,52,100,'CA')},
+  {id:'p4',name:'Dr. Ahmed Raza',spec:'Cardiology',npi:'1592634870',state:'NY',email:'ahmed.raza@example.com',phone:'(555) 201-1004',ssn:'6105',dob:'01/30/1975',caqh:'13399120',docs:mkDocs(250,18,365,320,60,'NY')},
+  {id:'p5',name:'Dr. Lisa Park',spec:'Pediatrics',npi:'1357924680',state:'IL',email:'lisa.park@example.com',phone:'(555) 201-1005',ssn:'9047',dob:'06/08/1986',caqh:'17045562',docs:mkDocs(700,500,1500,90,110,'IL')}],
+ enr:{},followups:[],activity:[],audit:[],wiz:null
+};
+const SEED=[[5,3,4,1,0,3,2,0,0,1],[3,2,1,4,3,0,0,1,0,0],[1,1,0,3,5,4,0,0,2,0],[3,5,3,2,1,0,1,0,0,0],[5,5,3,4,1,0,0,0,0,0]];
+S.providers.forEach((p,i)=>{p.caqhAuth=PAYERS.map((y,j)=>PB[j].type==='Commercial'&&(i+j)%4!==0)});
+S.providers.forEach((p,i)=>PAYERS.forEach((y,j)=>{const s=SEED[i][j];
+ S.enr[p.id+'|'+j]={s,days:s>=3?12+((i*7+j*11)%55):0,log:s?['Imported from existing tracker']:[],payerId:s===5?'PRV-'+(40000+i*100+j):'',eff:s===5?fmt(-30-j):''};}));
+S.providers.forEach((p,i)=>PAYERS.forEach((y,j)=>{if(S.enr[p.id+'|'+j].s===4)S.followups.push(newFollowup(p.id,j))}));
+log('System','Sample data loaded');
+
+/* ============ HELPERS ============ */
+function fmt(off){const t=new Date();t.setDate(t.getDate()+off);return t.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function P(id){return S.providers.find(p=>p.id===id)}
+function E(pid,j){return S.enr[pid+'|'+j]}
+function now(){return new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+function log(who,what,link){S.activity.unshift({t:now(),who,what,link})}
+function audit(what){S.audit.unshift({t:new Date().toLocaleString('en-US'),who:S.user?S.user.name:'System',what})}
+function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2600)}
+function go(path){location.hash='#/'+path}
+function chip(s){return '<span class="chip s'+s+'">'+STAGES[s]+'</span>'}
+function expChip(d){if(d==null)return '<span class="chip gray">No expiry</span>';const c=d<=30?'red':d<=60?'amber':d<=120?'blue':'green';return '<span class="chip '+c+'">'+(d<0?'Expired':d+' days')+'</span>'}
+function newFollowup(pid,j){const p=P(pid),e=E(pid,j);return {id:'f'+Math.random().toString(36).slice(2,8),pid,j,status:'pending',
+ text:'Subject: Credentialing status – '+p.name+' (NPI '+p.npi+')\n\nHello '+PAYERS[j]+' Provider Enrollment team,\n\nWe submitted a credentialing application for '+p.name+', '+p.spec+', '+e.days+' days ago. Could you please confirm the current status and let us know if any documents are missing?\n\nThank you,\n[YOUR NAME]\n[YOUR COMPANY]'}}
+function allDocs(){const r=[];S.providers.forEach(p=>p.docs.forEach((d,k)=>r.push({p,d,k})));return r}
+function nextExp(p){const x=p.docs.filter(d=>d.exp!=null).sort((a,b)=>a.exp-b.exp)[0];return x}
+function counts(){const c=[0,0,0,0,0,0];Object.values(S.enr).forEach(e=>c[e.s]++);return c}
+function pendingFU(){return S.followups.filter(f=>f.status==='pending').length}
+function stageIcon(){return ''}
+
+/* ============ ROUTER ============ */
+const ROUTES=[
+ [/^login$/,()=>pageLogin()],
+ [/^dashboard$/,()=>pageDashboard()],
+ [/^providers$/,()=>pageProviders()],
+ [/^providers\/new$/,()=>pageWizard()],
+ [/^providers\/(p\w+)$/,m=>pageProvider(m[1])],
+ [/^enrollments$/,()=>pageEnrollments()],
+ [/^enrollments\/(p\w+)\/(\d+)$/,m=>pageEnrollment(m[1],+m[2])],
+ [/^documents$/,()=>pageDocuments()],
+ [/^expirables$/,()=>pageExpirables()],
+ [/^followups$/,()=>pageFollowups()],
+ [/^playbooks$/,()=>pagePlaybooks()],
+ [/^playbooks\/(\d+)$/,m=>pagePlaybook(+m[1])],
+ [/^costs$/,()=>pageCosts()],
+ [/^settings$/,()=>pageSettings()]];
+const NAV=[['dashboard','Dashboard'],['providers','Providers'],['enrollments','Payer enrollments'],['playbooks','Payer playbooks'],['documents','Document vault'],['expirables','Expirables'],['followups','Follow-ups'],['costs','AI cost & usage'],['settings','Settings & security']];
+
+function render(){
+ const path=location.hash.replace(/^#\/?/,'')||'dashboard';
+ if(!S.user&&path!=='login'){go('login');return}
+ if(S.user&&path==='login'){go('dashboard');return}
+ const pm=path.match(/^providers\/(p\w+)$/);
+ if(pm&&pm[1]!==S._lastProv&&!S._keepTab)S.tab='profile';
+ S._keepTab=false;S._lastProv=pm?pm[1]:null;
+ let out=null;
+ for(const [re,fn] of ROUTES){const m=path.match(re);if(m){out=fn(m);break}}
+ if(!out)out={title:'Not found',html:'<div class="card empty">Page not found. <a href="#/dashboard">Back to dashboard</a></div>'};
+ const root=document.getElementById('root');
+ if(path==='login'){root.innerHTML=out.html;return}
+ const sec=path.split('/')[0];
+ const fu=pendingFU();
+ root.innerHTML='<div class="app"><nav class="sidebar" id="sb" aria-label="Main">'+
+  '<div class="logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>CredFlow AI</div>'+
+  NAV.map(([k,l])=>'<a href="#/'+k+'" class="'+(sec===k?'on':'')+'">'+l+(k==='followups'&&fu?'<span class="count">'+fu+'</span>':'')+'</a>').join('')+
+  '<div class="navfoot">AI model: <b>'+MODELS[S.model].name+'</b><br>Encryption: <b>'+(S.security.fieldEnc?'On':'Off')+'</b> · MFA: <b>'+(S.security.mfa?'On':'Off')+'</b><br>Human approval: <b>'+(S.security.approve?'Required':'Off')+'</b></div></nav>'+
+  '<div class="shell"><div class="topbar"><button class="btn sm menuBtn" data-act="menu" aria-label="Open menu">☰</button><div class="crumbs">'+(out.crumbs||esc(out.title))+'</div>'+
+  '<a class="btn sm" href="#/followups">Approvals'+(fu?' <span class="count">'+fu+'</span>':'')+'</a>'+
+  '<div class="avatar" title="'+esc(S.user.name)+'">'+S.user.name.split(' ').map(w=>w[0]).join('').slice(0,2)+'</div><button class="btn sm" data-act="logout">Log out</button></div>'+
+  '<main>'+out.html+'</main></div></div>';
+ window.scrollTo(0,0);
+ if(out.after)out.after();
+}
+window.addEventListener('hashchange',render);
+
+/* ============ PAGES ============ */
+function pageLogin(){
+ const step=S._loginStep||1;
+ return {title:'Login',html:'<div class="login"><div class="card">'+
+  '<div style="display:flex;gap:10px;align-items:center;font-weight:700;font-size:20px"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>CredFlow AI</div>'+
+  (step===1?
+  '<div><h2>Sign in</h2><p class="sub">Credentialing automation workspace</p></div>'+
+  '<div class="field"><label for="le">Work email</label><input id="le" value="ayesha@yourcompany.com"></div>'+
+  '<div class="field"><label for="lp">Password</label><input id="lp" type="password" value="demo-password"></div>'+
+  '<button class="btn primary" data-act="login1" style="justify-content:center">Continue</button>'+
+  '<p class="small muted" style="margin:0">Prototype: any email and password will work.</p>'
+  :
+  '<div><h2>Two-factor verification</h2><p class="sub">Enter the 6-digit code from your authenticator app.</p></div>'+
+  '<div class="field"><label for="lc">Code</label><input id="lc" value="482913" inputmode="numeric"></div>'+
+  '<button class="btn primary" data-act="login2" style="justify-content:center">Verify & sign in</button>'+
+  '<button class="btn" data-act="loginBack" style="justify-content:center">Back</button>')+
+  '</div></div>'};
+}
+
+function pageDashboard(){
+ const c=counts(),tot=Object.keys(S.enr).length;
+ const sig=[],fu=S.followups.filter(f=>f.status==='pending');
+ S.providers.forEach(p=>PAYERS.forEach((y,j)=>{if(E(p.id,j).s===2)sig.push({p,j})}));
+ const exp=allDocs().filter(x=>x.d.exp!=null&&x.d.exp<=45).sort((a,b)=>a.d.exp-b.d.exp);
+ const queue=[...sig.map(x=>({tag:'<span class="chip red">Signature</span>',txt:x.p.name+' – '+PAYERS[x.j]+' application needs provider signature',href:'#/enrollments/'+x.p.id+'/'+x.j})),
+  ...fu.map(f=>({tag:'<span class="chip amber">Approve email</span>',txt:'AI drafted follow-up to '+PAYERS[f.j]+' for '+P(f.pid).name,href:'#/followups'})),
+  ...exp.map(x=>({tag:'<span class="chip blue">Expiring</span>',txt:x.p.name+' – '+x.d.type+' expires in '+x.d.exp+' days',href:'#/expirables'}))];
+ return {title:'Dashboard',html:
+ '<div class="pagehead"><div><h1>Good day, '+esc(S.user.name.split(' ')[0])+'</h1><p class="sub">Here is what needs a human today. AI has handled the rest. Sample data.</p></div>'+
+ '<div class="btns"><a class="btn" href="#/enrollments">Open enrollment board</a><a class="btn primary" href="#/providers/new">+ Add provider</a></div></div>'+
+ '<section class="grid g5">'+
+  kpi('Total enrollments',tot,'#/enrollments')+kpi('AI pre-filled',c[1],'#/enrollments','#115E59')+kpi('Need signature',c[2],'#/enrollments','#B91C1C')+kpi('Submitted / waiting',c[3]+c[4],'#/enrollments','#1E40AF')+kpi('Approved',c[5],'#/enrollments','#166534')+
+ '</section>'+
+ '<div class="split"><section class="card main"><div class="head"><h3>Your work queue ('+queue.length+')</h3><span class="small muted">Only items that need a person</span></div><div class="list">'+
+  (queue.length?queue.slice(0,12).map(q=>'<div class="item">'+q.tag+'<div class="grow">'+esc(q.txt)+'</div><a class="btn sm" href="'+q.href+'">Open</a></div>').join(''):'<div class="empty">All clear. Nothing needs you right now.</div>')+
+ '</div></section>'+
+ '<section class="card aside"><div class="head"><h3>Pipeline</h3></div><div class="pad" style="display:flex;flex-direction:column;gap:12px">'+
+  STAGES.map((s,i)=>'<div><div style="display:flex;justify-content:space-between;margin-bottom:5px"><span>'+s+'</span><b>'+c[i]+'</b></div><div class="bar"><i style="width:'+(c[i]/tot*100)+'%"></i></div></div>').join('')+
+ '</div></section></div>'+
+ '<div class="grid g2">'+['Government','Commercial'].map(t=>{const js=PAYERS.map((y,j)=>j).filter(j=>PB[j].type===t);const cc=[0,0,0,0,0,0];S.providers.forEach(p=>js.forEach(j=>cc[E(p.id,j).s]++));const n=js.length*S.providers.length;
+  return '<section class="card"><div class="head"><h3>'+t+' payers</h3><a class="small" href="#/playbooks">Playbooks</a></div><div class="pad"><div class="small muted" style="margin-bottom:8px">'+js.map(j=>PAYERS[j]).join(' · ')+'</div><div style="display:flex;height:14px;border-radius:999px;overflow:hidden;background:#F1F5F9">'+cc.map((c,i)=>c?'<i class="s'+i+'" style="display:block;width:'+(c/n*100)+'%" title="'+STAGES[i]+': '+c+'"></i>':'').join('')+'</div><div class="small" style="margin-top:8px"><b>'+cc[5]+'</b> of '+n+' approved · <b>'+(cc[3]+cc[4])+'</b> waiting on payer</div></div></section>'}).join('')+'</div>'+
+ '<section class="card"><div class="head"><h3>Recent activity</h3></div><div class="list">'+
+  S.activity.slice(0,8).map(a=>'<div class="item"><span class="small muted" style="width:70px">'+a.t+'</span><b style="width:110px">'+esc(a.who)+'</b><div class="grow">'+esc(a.what)+'</div>'+(a.link?'<a class="small" href="'+a.link+'">View</a>':'')+'</div>').join('')+
+ '</div></section>'};
+}
+function kpi(l,v,href,color){return '<a class="card kpi" href="'+href+'" style="text-decoration:none;color:inherit"><div class="l">'+l+'</div><div class="v" style="color:'+(color||'inherit')+'">'+v+'</div></a>'}
+
+function pageProviders(){
+ const f=S.filter.toLowerCase();
+ const rows=S.providers.filter(p=>!f||(p.name+p.spec+p.npi+p.state).toLowerCase().includes(f));
+ return {title:'Providers',html:
+ '<div class="pagehead"><div><h1>Providers</h1><p class="sub">'+S.providers.length+' providers · master profiles built by AI from uploaded documents</p></div><a class="btn primary" href="#/providers/new">+ Add provider</a></div>'+
+ '<section class="card"><div class="head"><div class="field" style="flex:1;max-width:340px"><input id="pf" placeholder="Search name, specialty, NPI, state" value="'+esc(S.filter)+'" aria-label="Search providers"></div></div><div class="scroll"><table><thead><tr><th>Provider</th><th>NPI</th><th>State</th><th>Enrollments approved</th><th>Next expiry</th><th></th></tr></thead><tbody>'+
+ rows.map(p=>{const ap=PAYERS.filter((y,j)=>E(p.id,j).s===5).length,ne=nextExp(p);
+  return '<tr class="click" data-href="#/providers/'+p.id+'"><td><b>'+esc(p.name)+'</b><div class="small muted">'+esc(p.spec)+'</div></td><td>'+p.npi+'</td><td>'+p.state+'</td><td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="width:90px"><i style="width:'+(ap/PAYERS.length*100)+'%"></i></div>'+ap+' / '+PAYERS.length+'</div></td><td>'+(ne?esc(ne.type)+' '+expChip(ne.exp):'—')+'</td><td><a class="btn sm" href="#/providers/'+p.id+'">Open</a></td></tr>'}).join('')+
+ (rows.length?'':'<tr><td colspan="6" class="empty">No providers match your search.</td></tr>')+
+ '</tbody></table></div></section>',
+ after(){const i=document.getElementById('pf');i.focus();i.setSelectionRange(i.value.length,i.value.length);i.oninput=()=>{S.filter=i.value;render()}}};
+}
+
+function pageProvider(id){
+ const p=P(id);if(!p)return {title:'Not found',html:'<div class="card empty">Provider not found. <a href="#/providers">Back</a></div>'};
+ const t=S.tab;
+ let body='';
+ if(t==='profile'){
+  const lic=p.docs[1],dea=p.docs[2],board=p.docs[3],coi=p.docs[4];
+  body='<div class="pad"><div class="kv">'+
+   kv('Full legal name',p.name,'CV.pdf')+kv('Specialty',p.spec,'Board_cert.pdf')+kv('NPI',p.npi,'NPPES verified')+
+   kv('Practice state',p.state,'License')+kv('Email',p.email)+kv('Phone',p.phone)+
+   '<div><span>SSN</span><b>'+(S._reveal===p.id?'***-**-'+p.ssn+' (full value stored encrypted)':'•••-••-'+p.ssn)+'</b> <button class="btn sm" data-act="reveal" data-id="'+p.id+'">'+(S._reveal===p.id?'Hide':'Reveal')+'</button></div>'+
+   kv('Date of birth',S.security.mask&&S._reveal!==p.id?'••/••/'+p.dob.slice(-4):p.dob)+kv('CAQH ID',p.caqh,'CAQH.pdf')+
+   kv('License #',lic.no,lic.file)+kv('DEA #',dea.no,dea.file)+kv('Board cert #',board.no,board.file)+kv('Malpractice policy',coi.no,coi.file)+kv('Tax ID (TIN)','[YOUR TIN]')+kv('Practice address','[PRACTICE ADDRESS]')+
+  '</div></div><div class="pad" style="border-top:1px solid var(--line)"><h3 style="margin-bottom:10px">Primary source verification</h3><div class="grid g4">'+
+   ['NPPES NPI registry','State license board','OIG exclusion list','SAM.gov'].map(x=>'<div class="card pad" style="display:flex;gap:8px;align-items:center"><i class="dot" style="background:#16A34A"></i><div><b>'+x+'</b><div class="small muted">Verified · today</div></div></div>').join('')+
+  '</div><div class="btns" style="margin-top:12px"><button class="btn" data-act="reverify" data-id="'+p.id+'">Re-run all checks</button></div></div>';
+ }else if(t==='documents'){
+  body='<div class="scroll"><table><thead><tr><th>Document</th><th>Number</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>'+
+   p.docs.map((d,k)=>'<tr><td><b>'+d.type+'</b><div class="small muted">'+d.file+' <span class="src">AI extracted</span></div></td><td>'+d.no+'</td><td>'+(d.exp!=null?fmt(d.exp):'—')+'</td><td>'+expChip(d.exp)+'</td><td><button class="btn sm" data-act="replaceDoc" data-id="'+p.id+'" data-k="'+k+'">Upload new version</button></td></tr>').join('')+
+  '</tbody></table></div>';
+ }else if(t==='caqh'){
+  const at=p.docs[5].exp;
+  body='<div class="pad grid g3">'+
+   '<div class="card pad"><div class="small muted">CAQH ID</div><b style="font-size:18px">'+esc(p.caqh)+'</b></div>'+
+   '<div class="card pad"><div class="small muted">Next re-attestation (every 120 days)</div><div style="margin-top:6px">'+fmt(at)+' '+expChip(at)+'</div></div>'+
+   '<div class="card pad"><div class="small muted">Profile vs. master profile</div><div style="margin-top:6px"><span class="chip green">In sync</span></div></div></div>'+
+   '<div class="pad btns" style="padding-top:0"><button class="btn primary" data-act="caqhSync" data-id="'+p.id+'">AI: sync documents to CAQH</button><button class="btn" data-act="caqhAttest" data-id="'+p.id+'">Ask provider to re-attest</button></div>'+
+   '<div class="head" style="border-top:1px solid var(--line)"><h3>Payers authorized to view CAQH</h3><span class="small muted">Commercial payers pull credentialing data from here</span></div><div class="list">'+
+   PAYERS.map((y,j)=>PB[j].type!=='Commercial'?'':'<div class="item"><b style="width:160px">'+y+'</b><div class="grow">'+(p.caqhAuth[j]?'<span class="chip green">Authorized</span>':'<span class="chip red">Not authorized</span>')+'</div>'+(p.caqhAuth[j]?'':'<button class="btn sm" data-act="caqhAuth" data-id="'+p.id+'" data-j="'+j+'">Authorize</button>')+'</div>').join('')+'</div>';
+ }else if(t==='enrollments'){
+  body='<div class="list">'+PAYERS.map((y,j)=>{const e=E(p.id,j);return '<div class="item"><b style="width:150px">'+y+'</b>'+typeChip(j)+'<div class="grow">'+chip(e.s)+(e.s>=3&&e.s<5?' <span class="small muted">day '+e.days+'</span>':'')+(e.payerId?' <span class="small muted">· '+e.payerId+'</span>':'')+'</div><a class="btn sm" href="#/enrollments/'+p.id+'/'+j+'">Open</a></div>'}).join('')+'</div>';
+ }else{
+  const acts=[];PAYERS.forEach((y,j)=>E(p.id,j).log.forEach(l=>acts.push(y+': '+l)));
+  body='<div class="list">'+(acts.length?acts.slice().reverse().map(a=>'<div class="item">'+esc(a)+'</div>').join(''):'<div class="empty">No activity yet.</div>')+'</div>';
+ }
+ return {title:p.name,crumbs:'<a href="#/providers">Providers</a> / '+esc(p.name),html:
+ '<div class="pagehead"><div><h1>'+esc(p.name)+'</h1><p class="sub">'+esc(p.spec)+' · NPI '+p.npi+' · '+p.state+'</p></div><div class="btns"><a class="btn" href="#/providers">← All providers</a><button class="btn primary" data-act="fillAllFor" data-id="'+p.id+'">AI pre-fill all open applications</button></div></div>'+
+ '<section class="card"><div class="tabs" role="tablist">'+[['profile','Master profile'],['documents','Documents'],['caqh','CAQH'],['enrollments','Enrollments'],['activity','Activity']].map(([k,l])=>'<button role="tab" class="'+(t===k?'on':'')+'" data-act="tab" data-tab="'+k+'">'+l+'</button>').join('')+'</div>'+body+'</section>'};
+}
+function kv(k,v,src){return '<div><span>'+k+'</span><b>'+esc(v)+'</b>'+(src?'<span class="src">'+esc(src)+'</span>':'')+'</div>'}
+
+function pageWizard(){
+ if(!S.wiz)S.wiz={step:1,name:'',spec:'',npi:'',state:'',files:[],payers:PAYERS.map(()=>true),busy:false};
+ const w=S.wiz;
+ const steps=['Basic info','Upload documents','AI review','Choose payers'];
+ const stepper='<div class="stepper">'+steps.map((s,i)=>'<div class="step '+(i+1<w.step?'done':i+1===w.step?'cur':'')+'"><div class="n">'+(i+1<w.step?'✓':i+1)+'</div>'+s+'</div>').join('')+'</div>';
+ let body='';
+ if(w.step===1){
+  body='<div class="pad grid g2">'+
+   fld('wn','Full legal name',w.name,'Dr. Omar Siddiqui')+fld('ws','Specialty',w.spec,'Neurology')+fld('wnpi','NPI (10 digits)',w.npi,'1029384756')+fld('wst','Practice state',w.state,'TX')+
+  '</div><div class="pad btns" style="border-top:1px solid var(--line)"><a class="btn" href="#/providers" data-act="wizCancel">Cancel</a><button class="btn" data-act="wizSample">Use sample provider</button><button class="btn primary" data-act="wiz1">Next: upload documents</button></div>';
+ }else if(w.step===2){
+  body='<div class="pad"><div class="drop"><b>Drop provider documents here</b><p class="small" style="margin:6px 0 12px">CV, license, DEA, board certificate, malpractice COI, CAQH, diploma (PDF, JPG, PNG)</p>'+
+  '<label class="btn" for="wf">Choose files</label><input id="wf" type="file" multiple style="display:none"> <button class="btn" data-act="wizSampleFiles">Use sample documents</button></div>'+
+  (w.files.length?'<div class="list" style="margin-top:12px">'+w.files.map(f=>'<div class="item"><i class="dot" style="background:#16A34A"></i><div class="grow">'+esc(f)+'</div><span class="small muted">Encrypted & uploaded</span></div>').join('')+'</div>':'')+
+  (w.busy?'<div style="margin-top:14px" id="aiLog"></div>':'')+
+  '</div><div class="pad btns" style="border-top:1px solid var(--line)"><button class="btn" data-act="wizBack">Back</button><button class="btn primary" data-act="wiz2" '+(w.files.length&&!w.busy?'':'disabled')+'>Run AI extraction</button></div>';
+ }else if(w.step===3){
+  const x=w.extracted;
+  body='<div class="pad"><p class="sub" style="margin:0 0 14px">AI read '+w.files.length+' documents. Check each field. Anything with low confidence is marked.</p><div class="grid g3">'+
+   Object.keys(x).map(k=>'<div class="field"><label>'+k+' <span class="src">'+x[k].src+'</span>'+(x[k].low?' <span class="chip amber">Check</span>':'')+'</label><input data-x="'+k+'" value="'+esc(x[k].v)+'"></div>').join('')+
+  '</div></div><div class="pad btns" style="border-top:1px solid var(--line)"><button class="btn" data-act="wizBack">Back</button><button class="btn primary" data-act="wiz3">Looks right – next</button></div>';
+ }else{
+  body='<div class="pad"><p class="sub" style="margin:0 0 14px">Select the insurance payers to enroll this provider with.</p><div class="grid g5">'+
+   PAYERS.map((y,j)=>'<label class="card pad" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" data-pj="'+j+'" '+(w.payers[j]?'checked':'')+' style="width:18px;height:18px;accent-color:#0F766E">'+y+'</label>').join('')+
+  '</div><label style="display:flex;gap:8px;align-items:center;margin-top:16px"><input type="checkbox" id="wauto" checked style="width:18px;height:18px;accent-color:#0F766E"> Let AI pre-fill all selected applications now</label></div>'+
+  '<div class="pad btns" style="border-top:1px solid var(--line)"><button class="btn" data-act="wizBack">Back</button><button class="btn primary" data-act="wizFinish">Create provider</button></div>';
+ }
+ return {title:'Add provider',crumbs:'<a href="#/providers">Providers</a> / Add provider',html:
+  '<div class="pagehead"><div><h1>Add provider</h1><p class="sub">Upload once – AI builds the master profile and fills every payer application from it.</p></div></div>'+
+  '<section class="card">'+stepper+'<div style="border-top:1px solid var(--line)">'+body+'</div></section>',
+  after(){const f=document.getElementById('wf');if(f)f.onchange=()=>{S.wiz.files=[...S.wiz.files,...[...f.files].map(x=>x.name)];render()};
+   document.querySelectorAll('[data-pj]').forEach(c=>c.onchange=()=>{S.wiz.payers[+c.dataset.pj]=c.checked});
+   document.querySelectorAll('[data-x]').forEach(i=>i.oninput=()=>{S.wiz.extracted[i.dataset.x].v=i.value;S.wiz.extracted[i.dataset.x].low=false})}};
+}
+function fld(id,l,v,ph){return '<div class="field"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v)+'" placeholder="'+ph+'"></div>'}
+
+function pageEnrollments(){
+ const sf=S.stageFilter;
+ return {title:'Payer enrollments',html:
+ '<div class="pagehead"><div><h1>Payer enrollments</h1><p class="sub">'+S.providers.length+' providers × '+PAYERS.length+' payers = '+Object.keys(S.enr).length+' enrollments. Click any status to open it.</p></div>'+
+ '<div class="btns"><div class="field"><select id="sf" aria-label="Filter by stage"><option value="all">All stages</option>'+STAGES.map((s,i)=>'<option value="'+i+'" '+(sf==String(i)?'selected':'')+'>'+s+'</option>').join('')+'</select></div><button class="btn primary" data-act="bulkFill">AI pre-fill all not started</button></div></div>'+
+ '<section class="card"><div class="head"><h3>Enrollment matrix</h3><div class="legend">'+STAGES.map((s,i)=>'<span><i class="dot s'+i+'"></i>'+s+'</span>').join('')+'</div></div>'+
+ '<div class="scroll"><table class="matrix" style="min-width:1000px"><thead><tr><th class="p">Provider</th>'+PAYERS.map((y,j)=>'<th><a href="#/playbooks/'+j+'" style="color:inherit">'+y+'</a><div style="margin-top:4px"><span class="chip '+(PB[j].type==='Government'?'blue':'teal')+'" style="font-size:10px;padding:2px 6px">'+(PB[j].type==='Government'?'Gov':'Comm')+'</span></div></th>').join('')+'</tr></thead><tbody>'+
+ S.providers.map(p=>'<tr><td class="p"><a href="#/providers/'+p.id+'"><b>'+esc(p.name)+'</b></a><div class="small muted">'+esc(p.spec)+'</div></td>'+PAYERS.map((y,j)=>{const e=E(p.id,j);const hide=sf!=='all'&&String(e.s)!==sf;
+  return '<td>'+(hide?'<span class="muted">·</span>':'<a class="chip s'+e.s+'" href="#/enrollments/'+p.id+'/'+j+'">'+STAGES[e.s]+'</a>')+'</td>'}).join('')+'</tr>').join('')+
+ '</tbody></table></div></section>',
+ after(){document.getElementById('sf').onchange=e=>{S.stageFilter=e.target.value;render()}}};
+}
+
+function pageEnrollment(pid,j){
+ const p=P(pid),e=p&&E(pid,j);if(!e)return {title:'Not found',html:'<div class="card empty">Not found. <a href="#/enrollments">Back</a></div>'};
+ const flow=['Pre-fill','Signature','Submitted','Follow-up','Approved'];
+ const pos=e.s===0?0:e.s===1?1:e.s===2?1:e.s===3?2:e.s===4?3:5;
+ const stepper='<div class="stepper">'+flow.map((s,i)=>'<div class="step '+(i<pos?'done':i===pos?'cur':'')+'"><div class="n">'+(i<pos?'✓':i+1)+'</div>'+s+'</div>').join('')+'</div>';
+ const ok='#16A34A',wait='#D97706',no='#CBD5E1';
+ const caqh=p.docs[5].exp;
+ const checks=[['NPI verified (NPPES)','Done',ok],['State license verified','Done',ok],['OIG / SAM exclusion check','Clear',ok],
+  ['CAQH profile attested',caqh<=45?'Due in '+caqh+' days':'Current',caqh<=45?wait:ok],
+  ['Application pre-filled',e.s>=1?'Done':'Pending',e.s>=1?ok:no],['Provider signature',e.s>=3?'Signed':e.s===2?'Waiting':'—',e.s>=3?ok:e.s===2?wait:no],
+  ['Submitted to payer',e.s>=3?(e.s===5?'Completed':'Day '+e.days):'—',e.s>=3?ok:no]];
+ const A={0:['AI pre-fill application','fill'],1:['Send for e-signature','sign'],2:['Mark signed & submit','submit'],3:['Check status on portal','check'],4:['Check status on portal','check'],5:null}[e.s];
+ const fu=S.followups.find(f=>f.pid===pid&&f.j===j&&f.status==='pending');
+ const lic=p.docs[1],coi=p.docs[4];
+ const form=[['Legal name',p.name,'CV.pdf'],['NPI',p.npi,'NPPES'],['Specialty',p.spec,'Board_cert.pdf'],['License #',lic.no,lic.file],['License expiry',fmt(lic.exp),lic.file],['DEA #',p.docs[2].no,'DEA.pdf'],['Malpractice policy',coi.no,coi.file],['CAQH ID',p.caqh,'CAQH'],['Tax ID','[YOUR TIN]','Practice settings'],['Practice address','[PRACTICE ADDRESS]','Practice settings']];
+ return {title:PAYERS[j],crumbs:'<a href="#/enrollments">Enrollments</a> / <a href="#/providers/'+p.id+'">'+esc(p.name)+'</a> / '+PAYERS[j],html:
+ '<div class="pagehead"><div><h1>'+esc(p.name)+' → '+PAYERS[j]+'</h1><p class="sub">NPI '+p.npi+' · '+chip(e.s)+(e.payerId?' · Payer provider ID <b>'+e.payerId+'</b> · Effective '+e.eff:'')+'</p></div><div class="btns"><a class="btn" href="#/enrollments">← Board</a>'+(j>0?'<a class="btn" href="#/enrollments/'+pid+'/'+(j-1)+'">‹ '+PAYERS[j-1]+'</a>':'')+(j<PAYERS.length-1?'<a class="btn" href="#/enrollments/'+pid+'/'+(j+1)+'">'+PAYERS[j+1]+' ›</a>':'')+'</div></div>'+
+ '<section class="card">'+stepper+'</section>'+
+ '<section class="card"><div class="head"><h3>Playbook: '+esc(PB[j].channel)+'</h3><div class="btns">'+typeChip(j)+'<a class="btn sm" href="#/playbooks/'+j+'">Open playbook</a></div></div><div class="pad" style="display:flex;flex-direction:column;gap:8px">'+
+  '<div class="small muted">'+esc(PB[j].portal)+(j===1&&MEDICAID_STATES[p.state]?' · <b>'+p.state+': '+MEDICAID_STATES[p.state][1]+'</b>':'')+'</div>'+
+  '<div class="small"><b>Next step:</b> '+esc(PB[j].steps[Math.min(pos,4)])+'</div>'+
+  (PB[j].type==='Commercial'?'<div class="small"><b>CAQH:</b> '+(p.caqhAuth[j]?'<span class="chip green">'+PAYERS[j]+' authorized</span>':'<span class="chip red">'+PAYERS[j]+' not authorized</span> <button class="btn sm" data-act="caqhAuth" data-id="'+p.id+'" data-j="'+j+'">Authorize in CAQH</button>')+'</div>':'')+
+ '</div></section>'+
+ '<div class="split"><div class="main" style="display:flex;flex-direction:column;gap:18px">'+
+  '<section class="card"><div class="head"><h3>Application form '+(e.s>=1?'<span class="chip teal">AI pre-filled</span>':'<span class="chip gray">Not filled yet</span>')+'</h3>'+(e.s>=1?'<button class="btn sm" data-act="pdf">Download PDF</button>':'')+'</div>'+
+  (e.s>=1?'<div class="pad"><div class="kv">'+form.map(f=>kv(f[0],f[1],f[2])).join('')+'</div></div>':'<div class="empty">Click <b>AI pre-fill application</b> and the form will be filled from the master profile in seconds.</div>')+'</section>'+
+  (fu?'<section class="card"><div class="head"><h3>AI follow-up draft</h3><span class="chip amber">Waiting for your approval</span></div><div class="pad" style="display:flex;flex-direction:column;gap:10px"><div class="email">'+esc(fu.text)+'</div><div class="btns"><button class="btn dark" data-act="fuSend" data-id="'+fu.id+'">Approve & send</button><a class="btn" href="#/followups">Edit in Follow-ups</a><button class="btn danger" data-act="fuDiscard" data-id="'+fu.id+'">Discard</button></div></div></section>':'')+
+  '<section class="card"><div class="head"><h3>Activity</h3></div><div class="list">'+(e.log.length?e.log.slice().reverse().map(l=>'<div class="item">'+esc(l)+'</div>').join(''):'<div class="empty">No activity yet.</div>')+'</div></section>'+
+ '</div><aside class="aside card"><div class="head"><h3>AI checklist</h3></div><div class="pad" style="display:flex;flex-direction:column;gap:10px">'+
+  checks.map(k=>'<div style="display:flex;gap:10px;align-items:center"><i class="dot" style="background:'+k[2]+'"></i><span style="flex:1">'+k[0]+'</span><span class="small muted">'+k[1]+'</span></div>').join('')+
+  '<div class="btns" style="margin-top:8px">'+(A?'<button class="btn primary" data-act="step" data-a="'+A[1]+'" data-p="'+pid+'" data-j="'+j+'">'+A[0]+'</button>':'<span class="chip green">Enrollment complete</span>')+
+  (e.s>=3&&e.s<5&&!fu?'<button class="btn" data-act="draftFU" data-p="'+pid+'" data-j="'+j+'">Draft follow-up email</button>':'')+
+  (e.s>=3&&e.s<5?'<button class="btn" data-act="approve" data-p="'+pid+'" data-j="'+j+'">Mark approved</button>':'')+'</div>'+
+  (S._checking?'<div class="ai"><div class="spin"></div><span>Portal agent is logging in to '+PAYERS[j]+' and reading status…</span></div>':'')+
+ '</div></aside></div>'};
+}
+
+function pageDocuments(){
+ const df=S.docFilter;const rows=allDocs().filter(x=>df==='all'||x.p.id===df);
+ return {title:'Document vault',html:
+ '<div class="pagehead"><div><h1>Document vault</h1><p class="sub">All files are encrypted. AI reads each upload and fills the master profile.</p></div>'+
+ '<div class="btns"><div class="field"><select id="df" aria-label="Filter by provider"><option value="all">All providers</option>'+S.providers.map(p=>'<option value="'+p.id+'" '+(df===p.id?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div></div></div>'+
+ '<section class="card"><div class="scroll"><table><thead><tr><th>Provider</th><th>Document</th><th>Number</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>'+
+ rows.map(x=>'<tr><td><a href="#/providers/'+x.p.id+'">'+esc(x.p.name)+'</a></td><td><b>'+x.d.type+'</b><div class="small muted">'+x.d.file+'</div></td><td>'+x.d.no+'</td><td>'+(x.d.exp!=null?fmt(x.d.exp):'—')+'</td><td>'+expChip(x.d.exp)+'</td><td><button class="btn sm" data-act="replaceDoc" data-id="'+x.p.id+'" data-k="'+x.k+'">Upload new</button></td></tr>').join('')+
+ '</tbody></table></div></section>',
+ after(){document.getElementById('df').onchange=e=>{S.docFilter=e.target.value;render()}}};
+}
+
+function pageExpirables(){
+ const rows=allDocs().filter(x=>x.d.exp!=null&&x.d.exp<=120).sort((a,b)=>a.d.exp-b.d.exp);
+ const g=[['Next 30 days',r=>r.d.exp<=30],['31–60 days',r=>r.d.exp>30&&r.d.exp<=60],['61–120 days',r=>r.d.exp>60]];
+ return {title:'Expirables',html:
+ '<div class="pagehead"><div><h1>Expirables</h1><p class="sub">AI watches every expiry date and asks providers for renewals before they lapse.</p></div><button class="btn primary" data-act="remindAll">Send all renewal requests</button></div>'+
+ g.map(([t,fn])=>{const r=rows.filter(fn);return '<section class="card"><div class="head"><h3>'+t+' ('+r.length+')</h3></div><div class="list">'+
+  (r.length?r.map(x=>'<div class="item">'+expChip(x.d.exp)+'<div class="grow"><b>'+esc(x.p.name)+'</b> – '+x.d.type+' <span class="small muted">('+fmt(x.d.exp)+')</span>'+(x.d.requested?' <span class="chip blue">Renewal requested</span>':'')+'</div>'+
+   '<button class="btn sm" data-act="remind" data-id="'+x.p.id+'" data-k="'+x.k+'" '+(x.d.requested?'disabled':'')+'>Request renewal</button><button class="btn sm" data-act="replaceDoc" data-id="'+x.p.id+'" data-k="'+x.k+'">Mark renewed</button></div>').join(''):'<div class="empty">Nothing in this window.</div>')+'</div></section>'}).join('')};
+}
+
+function pageFollowups(){
+ const pend=S.followups.filter(f=>f.status==='pending'),done=S.followups.filter(f=>f.status!=='pending');
+ return {title:'Follow-ups',html:
+ '<div class="pagehead"><div><h1>Follow-ups</h1><p class="sub">AI drafts every payer follow-up. Nothing is sent until a person approves it.</p></div>'+(pend.length?'<button class="btn primary" data-act="fuSendAll">Approve & send all ('+pend.length+')</button>':'')+'</div>'+
+ '<section class="card"><div class="head"><h3>Waiting for approval ('+pend.length+')</h3></div>'+
+ (pend.length?pend.map(f=>{const p=P(f.pid);return '<div class="pad" style="border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>'+esc(p.name)+' → '+PAYERS[f.j]+'</b> <span class="small muted">· day '+E(f.pid,f.j).days+' since submission</span></div><a class="small" href="#/enrollments/'+f.pid+'/'+f.j+'">Open enrollment</a></div>'+
+  '<div class="field"><textarea rows="8" data-fu="'+f.id+'" aria-label="Email draft">'+esc(f.text)+'</textarea></div><div class="btns"><button class="btn dark" data-act="fuSend" data-id="'+f.id+'">Approve & send</button><button class="btn" data-act="fuRedraft" data-id="'+f.id+'">Ask AI to make it firmer</button><button class="btn danger" data-act="fuDiscard" data-id="'+f.id+'">Discard</button></div></div>'}).join(''):'<div class="empty">No drafts waiting. AI will add one when an application goes quiet for 30 days.</div>')+
+ '</section>'+
+ '<section class="card"><div class="head"><h3>History</h3></div><div class="list">'+(done.length?done.map(f=>'<div class="item"><span class="chip '+(f.status==='sent'?'green':'gray')+'">'+(f.status==='sent'?'Sent':'Discarded')+'</span><div class="grow">'+esc(P(f.pid).name)+' → '+PAYERS[f.j]+'</div><span class="small muted">'+(f.at||'')+'</span></div>').join(''):'<div class="empty">Nothing sent yet.</div>')+'</div></section>',
+ after(){document.querySelectorAll('[data-fu]').forEach(t=>t.oninput=()=>{S.followups.find(f=>f.id===t.dataset.fu).text=t.value})}};
+}
+
+function typeChip(j){return '<span class="chip '+(PB[j].type==='Government'?'blue':'teal')+'">'+PB[j].type+'</span>'}
+function verChip(j){return PB[j].verified?'<span class="chip green">Checked against payer site</span>':'<span class="chip amber">Confirm with your team</span>'}
+function pagePlaybooks(){
+ const grp=t=>PAYERS.map((y,j)=>({y,j})).filter(x=>PB[x.j].type===t);
+ const card=x=>{const b=PB[x.j],open=S.providers.filter(p=>{const s=E(p.id,x.j).s;return s>0&&s<5}).length;
+  return '<a class="card pad" href="#/playbooks/'+x.j+'" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h3>'+x.y+'</h3>'+typeChip(x.j)+'</div><div class="small muted">'+esc(b.channel)+'</div><div class="small">Timeline: '+esc(b.timeline)+'</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px">'+verChip(x.j)+'<span class="small muted">'+open+' in progress</span></div></a>'};
+ return {title:'Payer playbooks',html:
+ '<div class="pagehead"><div><h1>Payer playbooks</h1><p class="sub">How each payer is enrolled: where to submit, which forms, which documents, and what AI does at each step.</p></div></div>'+
+ '<h2>Government</h2><div class="grid g3">'+grp('Government').map(card).join('')+'</div>'+
+ '<h2>Commercial</h2><div class="grid g4">'+grp('Commercial').map(card).join('')+'</div>'+
+ '<section class="card pad small muted">Playbooks marked “Confirm with your team” are starting templates. Rules differ by state and plan, so your specialists should review and edit them once before go-live.</section>'};
+}
+function pagePlaybook(j){
+ const b=PB[j];if(!b)return {title:'Not found',html:'<div class="card empty">Not found. <a href="#/playbooks">Back</a></div>'};
+ const li=a=>'<ul style="margin:0;padding-left:18px;line-height:1.8">'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>';
+ const who=['AI','Provider','Specialist','AI','Specialist'];
+ return {title:PAYERS[j],crumbs:'<a href="#/playbooks">Payer playbooks</a> / '+PAYERS[j],html:
+ '<div class="pagehead"><div><h1>'+PAYERS[j]+' playbook</h1><p class="sub">'+typeChip(j)+' '+verChip(j)+'</p></div><div class="btns"><a class="btn" href="#/playbooks">← All playbooks</a><button class="btn" data-act="editPB">Edit playbook</button></div></div>'+
+ '<div class="grid g3">'+[['Where to submit',b.channel+' – '+b.portal],['Typical timeline',b.timeline],['Follow-up & renewal',b.followup+'. '+b.recred]].map(x=>'<div class="card pad"><div class="small muted">'+x[0]+'</div><b style="display:block;margin-top:6px;line-height:1.5">'+esc(x[1])+'</b></div>').join('')+'</div>'+
+ (j===1?'<section class="card"><div class="head"><h3>State Medicaid portals</h3></div><div class="list">'+Object.entries(MEDICAID_STATES).map(([k,v])=>'<div class="item"><b style="width:40px">'+k+'</b><div class="grow">'+v[0]+' – <span class="muted">'+v[1]+'</span></div></div>').join('')+'</div></section>':'')+
+ '<section class="card"><div class="head"><h3>Workflow</h3></div><div class="list">'+b.steps.map((s,i)=>'<div class="item"><div style="width:28px;height:28px;border-radius:50%;background:var(--brandSoft);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:700">'+(i+1)+'</div><div class="grow">'+esc(s)+'</div><span class="chip '+(who[i]==='AI'?'teal':who[i]==='Provider'?'amber':'blue')+'">'+who[i]+'</span></div>').join('')+'</div></section>'+
+ '<div class="grid g3"><section class="card"><div class="head"><h3>Before you start</h3></div><div class="pad">'+li(b.prereq)+'</div></section><section class="card"><div class="head"><h3>Forms</h3></div><div class="pad">'+li(b.forms)+'</div></section><section class="card"><div class="head"><h3>Documents needed</h3></div><div class="pad">'+li(b.docs)+'</div></section></div>'+
+ '<section class="card"><div class="head"><h3>Providers in this playbook</h3></div><div class="list">'+S.providers.map(p=>'<div class="item"><b style="width:200px">'+esc(p.name)+'</b><div class="grow">'+chip(E(p.id,j).s)+'</div><a class="btn sm" href="#/enrollments/'+p.id+'/'+j+'">Open</a></div>').join('')+'</div></section>'};
+}
+
+function pageCosts(){
+ const c=S._calc||(S._calc={prov:5,pay:10,model:S.model,browser:true});
+ const m=MODELS[c.model],apps=c.prov*c.pay,cost=(i,o)=>(i*m.i+o*m.o)/1e6;
+ const docs=cost(c.prov*1e5,c.prov*1e4),fill=cost(apps*4e4,apps*8e3),fu=cost(apps*4*6e3,apps*4e3),br=c.browser?cost(apps*2e5,apps*1e4):0;
+ const f=v=>'$'+(v<10?v.toFixed(2):v.toFixed(0));
+ const usage=[['Jul',12],['Aug',18],['Sep',15],['Oct',27],['Nov',33],['Dec',9]];const mx=40;
+ return {title:'AI cost & usage',html:
+ '<div class="pagehead"><div><h1>AI cost & usage</h1><p class="sub">Estimate what the AI part of the work costs. Prices are per million tokens (input / output).</p></div></div>'+
+ '<section class="card"><div class="head"><h3>Cost estimator</h3></div><div class="pad grid g4">'+
+  '<div class="field"><label for="cp">Providers</label><input id="cp" type="number" min="1" value="'+c.prov+'"></div>'+
+  '<div class="field"><label for="cy">Payers per provider</label><input id="cy" type="number" min="1" value="'+c.pay+'"></div>'+
+  '<div class="field"><label for="cm">AI model</label><select id="cm">'+Object.entries(MODELS).map(([k,v])=>'<option value="'+k+'" '+(c.model===k?'selected':'')+'>'+v.name+' ($'+v.i+' / $'+v.o+')</option>').join('')+'</select></div>'+
+  '<div class="field"><label for="cb">Portal automation (browser agent)</label><select id="cb"><option value="1" '+(c.browser?'selected':'')+'>On</option><option value="0" '+(c.browser?'':'selected')+'>Off</option></select></div>'+
+ '</div><div class="pad grid g5" style="padding-top:0">'+
+  [['Document reading',docs],['Form pre-fill',fill],['Follow-up emails',fu],['Portal checks',br]].map(x=>'<div class="card kpi" style="background:var(--soft)"><div class="l">'+x[0]+'</div><div class="v" style="font-size:20px">'+f(x[1])+'</div></div>').join('')+
+  '<div class="card kpi" style="background:var(--brandSoft)"><div class="l">Estimated AI total</div><div class="v" style="color:var(--brand)">'+f(docs+fill+fu+br)+'</div><div class="small muted">'+apps+' enrollments</div></div>'+
+ '</div><p class="pad small muted" style="margin:0;padding-top:0">Assumptions: ~100k tokens of documents per provider; ~40k in / 8k out per application; 4 follow-ups per application; browser agent ~200k in / 10k out per application. Hosting (Railway), storage and development are extra.</p></section>'+
+ '<section class="card"><div class="head"><h3>AI spend by month (sample)</h3></div><div class="pad" style="display:flex;gap:18px;align-items:flex-end;height:200px">'+
+  usage.map(u=>'<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end"><b class="small">$'+u[1]+'</b><div style="width:100%;max-width:56px;height:'+(u[1]/mx*100)+'%;background:var(--brand);border-radius:6px 6px 0 0"></div><span class="small muted">'+u[0]+'</span></div>').join('')+
+ '</div></section>',
+ after(){const up=()=>{S._calc={prov:Math.max(1,+cp.value||1),pay:Math.max(1,+cy.value||1),model:cm.value,browser:cb.value==='1'};const id=document.activeElement&&document.activeElement.id;render();const el=document.getElementById(id);if(el){el.focus()}};
+  ['cp','cy'].forEach(i=>document.getElementById(i).onchange=up);['cm','cb'].forEach(i=>document.getElementById(i).onchange=up)}};
+}
+
+function pageSettings(){
+ const sec=S.security;
+ const tg=(k,t,d)=>'<label class="toggle"><div><b>'+t+'</b><div class="small muted">'+d+'</div></div><input type="checkbox" data-sec="'+k+'" '+(sec[k]?'checked':'')+'></label>';
+ return {title:'Settings & security',html:
+ '<div class="pagehead"><div><h1>Settings & security</h1><p class="sub">Team, AI model, integrations and data protection.</p></div></div>'+
+ '<div class="split"><div class="main" style="display:flex;flex-direction:column;gap:18px">'+
+ '<section class="card"><div class="head"><h3>Team</h3><button class="btn sm" data-act="invite">+ Invite member</button></div><div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>MFA</th><th>Last active</th></tr></thead><tbody>'+
+  [['Ayesha Khan','Credentialing specialist','On','Now'],['Bilal Ahmed','Credentialing specialist','On','2 hours ago'],['Admin','Owner','On','Yesterday']].map(r=>'<tr><td><b>'+r[0]+'</b></td><td>'+r[1]+'</td><td><span class="chip green">'+r[2]+'</span></td><td>'+r[3]+'</td></tr>').join('')+
+ '</tbody></table></div></section>'+
+ '<section class="card"><div class="head"><h3>Data protection</h3></div>'+
+  tg('mfa','Require two-factor login','Every user must use an authenticator app.')+
+  tg('fieldEnc','Encrypt sensitive fields','SSN, date of birth and license numbers are encrypted separately in the database.')+
+  tg('mask','Mask sensitive values','SSN and DOB stay hidden until someone clicks Reveal (logged).')+
+  tg('audit','Audit log','Record who viewed or changed provider data.')+
+  tg('approve','Human approval before sending','AI drafts emails and forms; a person must approve before anything goes to a payer.')+
+ '</section>'+
+ '<section class="card"><div class="head"><h3>Audit log</h3></div><div class="list">'+(S.audit.length?S.audit.slice(0,10).map(a=>'<div class="item"><span class="small muted" style="width:170px">'+a.t+'</span><b style="width:110px">'+esc(a.who)+'</b><div class="grow">'+esc(a.what)+'</div></div>').join(''):'<div class="empty">No events yet.</div>')+'</div></section>'+
+ '</div><div class="aside" style="display:flex;flex-direction:column;gap:18px">'+
+ '<section class="card"><div class="head"><h3>AI model</h3></div><div class="pad" style="display:flex;flex-direction:column;gap:10px">'+
+  Object.entries(MODELS).map(([k,v])=>'<label style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="radio" name="model" data-model="'+k+'" '+(S.model===k?'checked':'')+' style="accent-color:#0F766E;width:18px;height:18px"><div><b>'+v.name+'</b><div class="small muted">$'+v.i+' in / $'+v.o+' out per million tokens'+(k==='sonnet'?' · recommended':'')+'</div></div></label>').join('')+
+ '</div></section>'+
+ '<section class="card"><div class="head"><h3>Integrations</h3></div><div class="list">'+
+  [['NPPES NPI registry','Connected (public API)','green'],['OIG / SAM.gov checks','Connected','green'],['CAQH ProView','Browser agent','blue'],['Medicare PECOS','Browser agent','blue'],['Availity portal','Browser agent','blue'],['Email (Gmail / Outlook)','Not connected','gray'],['E-signature','Not connected','gray']].map(x=>'<div class="item"><div class="grow"><b>'+x[0]+'</b></div><span class="chip '+x[2]+'">'+x[1]+'</span>'+(x[2]==='gray'?'<button class="btn sm" data-act="connect" data-n="'+x[0]+'">Connect</button>':'')+'</div>').join('')+
+ '</div></section>'+
+ '<section class="card"><div class="head"><h3>Hosting</h3></div><div class="pad small" style="line-height:1.7">Frontend: Next.js<br>Backend & AI: Python FastAPI<br>Database: PostgreSQL<br>Files: encrypted object storage<br>Hosting: Railway</div></section>'+
+ '</div></div>',
+ after(){document.querySelectorAll('[data-sec]').forEach(c=>c.onchange=()=>{S.security[c.dataset.sec]=c.checked;audit('Changed setting "'+c.dataset.sec+'" to '+(c.checked?'on':'off'));toast('Setting saved');render()});
+  document.querySelectorAll('[data-model]').forEach(r=>r.onchange=()=>{S.model=r.dataset.model;S._calc&&(S._calc.model=S.model);audit('AI model set to '+MODELS[S.model].name);toast('AI model: '+MODELS[S.model].name);render()})}};
+}
+
+/* ============ ACTIONS ============ */
+function advance(pid,j,a,quiet){
+ const e=E(pid,j),p=P(pid),y=PAYERS[j];
+ if(a==='fill'){e.s=1;e.log.push('AI pre-filled '+y+' application from master profile');log('AI','Pre-filled '+y+' for '+p.name,'#/enrollments/'+pid+'/'+j)}
+ else if(a==='sign'){e.s=2;e.log.push('Sent to provider for e-signature');log(S.user.name,'Sent '+y+' application to '+p.name+' for signature','#/enrollments/'+pid+'/'+j)}
+ else if(a==='submit'){e.s=3;e.days=0;e.log.push('Signed and submitted to '+y);log(S.user.name,'Submitted '+p.name+' to '+y,'#/enrollments/'+pid+'/'+j)}
+ if(!quiet)toast(e.log[e.log.length-1]);
+}
+const ACT={
+ menu(){document.getElementById('sb').classList.toggle('open')},
+ login1(){S._loginStep=2;render()},
+ loginBack(){S._loginStep=1;render()},
+ login2(){const em=(document.getElementById('le')||{}).value||'ayesha@yourcompany.com';S.user={name:'Ayesha Khan',email:em};S._loginStep=1;audit('Signed in with MFA');log('Ayesha Khan','Signed in');go('dashboard')},
+ logout(){audit('Signed out');S.user=null;go('login')},
+ tab(d){S.tab=d.tab;render()},
+ reveal(d){if(S._reveal===d.id){S._reveal=null}else{S._reveal=d.id;audit('Revealed SSN/DOB for '+P(d.id).name)}render()},
+ reverify(d){toast('Re-checking NPPES, license board, OIG and SAM…');setTimeout(()=>{audit('Re-ran verification for '+P(d.id).name);toast('All checks clear for '+P(d.id).name)},1200)},
+ replaceDoc(d){const p=P(d.id),doc=p.docs[+d.k];if(doc.exp!=null)doc.exp+=365;doc.requested=false;doc.file=doc.file.replace('.pdf','')+'_v2.pdf';log('AI','Read new '+doc.type+' for '+p.name+' and updated profile','#/providers/'+p.id);toast('AI read the new '+doc.type+' – expiry updated to '+(doc.exp!=null?fmt(doc.exp):'n/a'));render()},
+ remind(d){const p=P(d.id),doc=p.docs[+d.k];doc.requested=true;log('AI','Emailed '+p.name+' for renewed '+doc.type);toast('Renewal request sent to '+p.email);render()},
+ remindAll(){let n=0;allDocs().forEach(x=>{if(x.d.exp!=null&&x.d.exp<=120&&!x.d.requested){x.d.requested=true;n++}});log('AI','Sent '+n+' renewal requests');toast(n+' renewal requests sent');render()},
+ fillAllFor(d){let n=0;PAYERS.forEach((y,j)=>{if(E(d.id,j).s===0){advance(d.id,j,'fill',true);n++}});toast(n?'AI pre-filled '+n+' applications':'No open applications to fill');render()},
+ bulkFill(){let n=0;S.providers.forEach(p=>PAYERS.forEach((y,j)=>{if(E(p.id,j).s===0){advance(p.id,j,'fill',true);n++}}));toast(n?'AI pre-filled '+n+' applications':'Nothing left to pre-fill');render()},
+ step(d){const pid=d.p,j=+d.j;
+  if(d.a==='check'){S._checking=true;render();setTimeout(()=>{S._checking=false;const e=E(pid,j);e.days+=7;e.log.push('Portal agent: application in review (day '+e.days+')');
+   if(e.days>=30&&e.s===3){e.s=4;if(!S.followups.find(f=>f.pid===pid&&f.j===j&&f.status==='pending'))S.followups.push(newFollowup(pid,j));toast('No decision after 30 days – AI drafted a follow-up for approval')}else toast('Status: in review');
+   log('AI','Checked '+PAYERS[j]+' portal for '+P(pid).name,'#/enrollments/'+pid+'/'+j);render()},1500);return}
+  advance(pid,j,d.a);render()},
+ draftFU(d){S.followups.push(newFollowup(d.p,+d.j));E(d.p,+d.j).s=4;toast('AI drafted a follow-up email');render()},
+ approve(d){const e=E(d.p,+d.j);e.s=5;e.payerId='PRV-'+Math.floor(40000+Math.random()*9999);e.eff=fmt(0);e.log.push('Approved – payer provider ID '+e.payerId);
+  S.followups.forEach(f=>{if(f.pid===d.p&&f.j===+d.j&&f.status==='pending')f.status='discarded'});log(S.user.name,'Marked '+P(d.p).name+' approved with '+PAYERS[+d.j],'#/enrollments/'+d.p+'/'+d.j);toast('Approved and added to roster');render()},
+ fuSend(d){const f=S.followups.find(x=>x.id===d.id);f.status='sent';f.at=now();const e=E(f.pid,f.j);e.s=3;e.log.push('Follow-up email sent (approved by '+S.user.name+')');log(S.user.name,'Approved follow-up to '+PAYERS[f.j]+' for '+P(f.pid).name);audit('Approved outgoing email to '+PAYERS[f.j]);toast('Email sent to '+PAYERS[f.j]);render()},
+ fuSendAll(){S.followups.filter(f=>f.status==='pending').forEach(f=>ACT.fuSend({id:f.id}))},
+ fuDiscard(d){const f=S.followups.find(x=>x.id===d.id);f.status='discarded';f.at=now();toast('Draft discarded');render()},
+ fuRedraft(d){const f=S.followups.find(x=>x.id===d.id);f.text=f.text.replace('Could you please confirm the current status','This application has now been pending for '+E(f.pid,f.j).days+' days. Please confirm the current status within 5 business days, or escalate to a supervisor,');toast('AI rewrote the draft in a firmer tone');render()},
+ pdf(){toast('PDF generated (prototype)')},
+ caqhAuth(d){const p=P(d.id);p.caqhAuth[+d.j]=true;log(S.user.name,'Authorized '+PAYERS[+d.j]+' to view CAQH for '+p.name,'#/providers/'+p.id);toast(PAYERS[+d.j]+' can now view the CAQH profile');render()},
+ caqhSync(d){toast('AI is comparing master profile with CAQH…');setTimeout(()=>{log('AI','CAQH synced for '+P(d.id).name+' – 0 differences');toast('CAQH is up to date')},1200)},
+ caqhAttest(d){const p=P(d.id);log('AI','Sent CAQH re-attestation request to '+p.name);toast('Re-attestation request sent to '+p.email)},
+ editPB(){toast('Playbook editor would open here – your team can change steps, forms and timelines')},
+ invite(){toast('Invite sent (prototype)')},
+ connect(d){toast(d.n+': connection screen would open here')},
+ wizCancel(){S.wiz=null},
+ wizSample(){Object.assign(S.wiz,{name:'Dr. Omar Siddiqui',spec:'Neurology',npi:'1029384756',state:'TX'});render()},
+ wiz1(){const w=S.wiz;w.name=wn.value.trim();w.spec=ws.value.trim();w.npi=wnpi.value.trim();w.state=wst.value.trim().toUpperCase();
+  if(!w.name||!/^\d{10}$/.test(w.npi)){toast('Enter a name and a 10-digit NPI');return}w.step=2;render()},
+ wizSampleFiles(){S.wiz.files=['CV_Omar_Siddiqui.pdf','TX_Medical_License.pdf','DEA_Certificate.pdf','ABPN_Board_Cert.pdf','Malpractice_COI_2026.pdf','CAQH_Profile.pdf'];render()},
+ wizBack(){S.wiz.step--;render()},
+ wiz2(){const w=S.wiz;w.busy=true;render();
+  const lines=['Reading CV…','Reading medical license…','Reading DEA certificate…','Reading board certification…','Reading malpractice COI…','Verifying NPI with NPPES…','Checking OIG and SAM exclusion lists…'];let i=0;
+  const t=setInterval(()=>{const el=document.getElementById('aiLog');if(el)el.innerHTML=lines.slice(0,i+1).map((l,k)=>'<div class="ai">'+(k<i?'<i class="dot" style="background:#16A34A"></i>':'<div class="spin"></div>')+'<span>'+l+'</span></div>').join('');
+   i++;if(i>lines.length){clearInterval(t);w.busy=false;
+    w.extracted={'Legal name':{v:w.name,src:'CV'},'Specialty':{v:w.spec,src:'Board cert'},'NPI':{v:w.npi,src:'NPPES'},'Practice state':{v:w.state||'TX',src:'License'},
+     'License #':{v:(w.state||'TX')+'-M48211',src:'License'},'License expiry':{v:fmt(410),src:'License'},'DEA #':{v:'FS4829113',src:'DEA'},'DEA expiry':{v:fmt(530),src:'DEA'},
+     'Board cert #':{v:'ABPN-77120',src:'Board cert'},'Malpractice policy':{v:'POL-58821',src:'COI'},'COI expiry':{v:fmt(240),src:'COI'},'Date of birth':{v:'',src:'CV',low:true}};
+    w.step=3;render()}},450)},
+ wiz3(){S.wiz.step=4;render()},
+ wizFinish(){const w=S.wiz,x=w.extracted,id='p'+(S.providers.length+1)+Math.random().toString(36).slice(2,5);
+  const auto=document.getElementById('wauto').checked;
+  S.providers.push({id,name:x['Legal name'].v,spec:x['Specialty'].v,npi:x['NPI'].v,state:x['Practice state'].v,email:'new.provider@example.com',phone:'[PHONE]',ssn:'0000',dob:x['Date of birth'].v||'[DOB]',caqh:'[CAQH ID]',docs:mkDocs(410,530,1200,240,120,x['Practice state'].v),caqhAuth:PAYERS.map((y,j)=>PB[j].type==='Commercial'&&w.payers[j])});
+  let n=0;PAYERS.forEach((y,j)=>{S.enr[id+'|'+j]={s:0,days:0,log:[],payerId:'',eff:''};if(w.payers[j]&&auto){advance(id,j,'fill',true);n++}});
+  log(S.user.name,'Added provider '+x['Legal name'].v,'#/providers/'+id);audit('Created provider '+x['Legal name'].v);
+  S.wiz=null;S.tab='enrollments';S._keepTab=true;toast('Provider created'+(n?' – AI pre-filled '+n+' applications':''));go('providers/'+id)}
+};
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-act]');
+ if(el){const fn=ACT[el.dataset.act];if(fn){if(el.tagName!=='A')e.preventDefault();fn(el.dataset,el)}return}
+ const row=e.target.closest('tr[data-href]');if(row&&!e.target.closest('a,button'))location.hash=row.dataset.href;
+});
+render();
+</script>
+</body>
+</html>
