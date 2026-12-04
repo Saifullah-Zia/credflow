@@ -8,7 +8,8 @@ import { CaqhStatus } from "@/components/caqh";
 import { AddTask } from "@/components/tasks";
 import { ErrorBox, ExpChip, fmtDate, fmtDateTime, Kv, Loading, StageChip, Stepper, TypeChip } from "@/lib/ui";
 
-const FLOW = ["Data ready", "Signature", "Submitted", "Follow-up", "Approved"];
+const FLOW = ["Data ready", "Signature", "Ready to submit", "Payer review", "Approved"];
+const POS: Record<number, number> = { 0: 0, 1: 1, 2: 1, 7: 2, 3: 3, 4: 3, 5: 5, 6: 2, 8: 3 };
 const TONE: Record<string, string> = { ok: "#16A34A", wait: "#D97706", no: "#CBD5E1" };
 
 export default function EnrollmentPage() {
@@ -23,6 +24,9 @@ export default function EnrollmentPage() {
   const [date, setDate] = useState("");
   const [payerId, setPayerId] = useState("");
   const [panel, setPanel] = useState<"" | "approve" | "deny" | "panel">("");
+  const [ref, setRef] = useState("");
+  const [noRef, setNoRef] = useState(false);
+  const [said, setSaid] = useState("");
   useCrumbs(e ? <><Link href="/enrollments">Enrollments</Link> / <Link href={"/providers/" + pid}>{e.provider.name}</Link> / {e.payer_name}</> : null, e ? e.provider.name + j + st : "");
 
   if (error) return <ErrorBox error={error} retry={reload} />;
@@ -31,9 +35,9 @@ export default function EnrollmentPage() {
   async function act(action: string, extra: Record<string, any> = {}) {
     setBusy(action);
     try {
-      const r = await api(`/enrollments/${pid}/${payer}/action${q}`, { body: { action, note, date: date || null, payer_provider_id: payerId, ...extra } });
+      const r = await api(`/enrollments/${pid}/${payer}/action${q}`, { body: { action, note, date: date || null, payer_provider_id: payerId, reference: ref, no_reference: noRef, ...extra } });
       toast(r.message);
-      setNote(""); setDate(""); setPayerId(""); setPanel("");
+      setNote(""); setDate(""); setPayerId(""); setPanel(""); setRef(""); setNoRef(false); setSaid("");
       await reload();
       reloadMeta();
     } catch (err: any) { toast(err.message, true); } finally { setBusy(""); }
@@ -44,7 +48,9 @@ export default function EnrollmentPage() {
   }
 
   const pb = meta.playbooks[j];
-  const pos = [0, 1, 1, 2, 3, 5, 2][e.stage];
+  const pos = POS[e.stage] ?? 0;
+  const rejected = e.stage === 8;
+  const lastReason = rejected ? e.events.find((ev: any) => ev.text.startsWith("Denied by"))?.text : "";
   const closed = e.stage === 6;
   const in6 = (() => { const d = new Date(); d.setMonth(d.getMonth() + 6); return d.toISOString().slice(0, 10); })();
   const wait = e.stage === 3 || e.stage === 4;
@@ -54,7 +60,9 @@ export default function EnrollmentPage() {
       <div className="pagehead">
         <div>
           <h1>{e.provider.name} → {e.payer_name}</h1>
-          <p className="sub">NPI {e.provider.npi || "Not added"} · <StageChip stage={e.stage} stages={meta.stages} />{e.denied && <> <span className="chip red">Previously denied</span></>}
+          <p className="sub">NPI {e.provider.npi || "Not added"} · <StageChip stage={e.stage} stages={meta.stages} />{e.denied && !rejected && <> <span className="chip red">Rejected before</span></>}
+            {e.payer_status && (e.stage === 3 || e.stage === 4) && <> <span className={"chip " + (e.payer_status === "info_requested" ? "red" : "blue")}>{meta.payer_status[e.payer_status]}</span></>}
+            {e.submission_ref && <> · Reference <b>{e.submission_ref}</b></>}
             {e.payer_provider_id && <> · Payer provider ID <b>{e.payer_provider_id}</b></>}{e.effective_on && <> · Effective {fmtDate(e.effective_on)}</>}{e.recred_due && e.stage === 5 && <> · Re-credentialing due {fmtDate(e.recred_due)} <ExpChip days={e.recred_days} /></>}
             {e.submitted_on && e.stage < 5 && <> · Submitted {fmtDate(e.submitted_on)} (day {e.days})</>}</p>
         </div>
@@ -139,36 +147,55 @@ export default function EnrollmentPage() {
             ))}
             <div style={{ borderTop: "1px solid var(--line)", margin: "6px 0 0", paddingTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               {e.stage === 0 && <button className="btn primary" disabled={!!busy} onClick={() => act("prefill")}>Prepare application data</button>}
-              {e.stage === 1 && <button className="btn primary" disabled={!!busy} onClick={() => act("send_signature")}>Mark as sent for signature</button>}
+              {e.stage === 1 && (
+                <>
+                  <button className="btn primary" disabled={!!busy} onClick={() => act("send_signature")}>Sent to the provider for signature</button>
+                  <button className="btn" disabled={!!busy} onClick={() => act("no_signature")}>No signature needed for this one</button>
+                </>
+              )}
               {e.stage === 2 && (
                 <>
+                  <div className="field"><label htmlFor="sg">Date signed</label><input id="sg" type="date" value={date} onChange={(x) => setDate(x.target.value)} /></div>
+                  <button className="btn primary" disabled={!!busy} onClick={() => act("signature_received")}>Signature received</button>
+                </>
+              )}
+              {e.stage === 7 && (
+                <>
                   <div className="field"><label htmlFor="sd">Submission date</label><input id="sd" type="date" value={date} onChange={(x) => setDate(x.target.value)} /></div>
-                  <div className="field"><label htmlFor="sn">Reference / note (optional)</label><input id="sn" value={note} onChange={(x) => setNote(x.target.value)} placeholder="Confirmation #, portal used…" /></div>
-                  <button className="btn primary" disabled={!!busy} onClick={() => act("submit")}>Mark signed & submitted</button>
+                  <div className="field"><label htmlFor="sr">Confirmation or tracking number from the payer</label><input id="sr" value={ref} disabled={noRef} onChange={(x) => setRef(x.target.value)} placeholder="Example: PECOS web tracking ID" /></div>
+                  <label className="small" style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={noRef} onChange={(x) => { setNoRef(x.target.checked); if (x.target.checked) setRef(""); }} /> The payer gave no number. I confirm it was submitted.</label>
+                  <div className="field"><label htmlFor="sn">Note (optional)</label><input id="sn" value={note} onChange={(x) => setNote(x.target.value)} placeholder="Portal used, who you spoke with" /></div>
+                  <button className="btn primary" disabled={!!busy || (!ref.trim() && !noRef)} onClick={() => act("submit")}>Save as submitted</button>
                 </>
               )}
               {wait && !panel && (
                 <>
-                  <div className="field"><label htmlFor="cn">Status check result</label><textarea id="cn" rows={2} value={note} onChange={(x) => setNote(x.target.value)} placeholder="e.g. In review, no missing items (checked in Availity)" /></div>
-                  <button className="btn primary" disabled={!!busy} onClick={() => act("check")}>Record status check</button>
+                  <div className="field"><label htmlFor="cs">What did the payer say?</label>
+                    <select id="cs" value={said} onChange={(x) => setSaid(x.target.value)}>
+                      <option value="">Choose…</option>
+                      {Object.entries(meta.payer_status).map(([k, l]) => <option key={k || "none"} value={k || "none"}>{l}</option>)}
+                    </select></div>
+                  <div className="field"><label htmlFor="cn">Details (optional)</label><textarea id="cn" rows={2} value={note} onChange={(x) => setNote(x.target.value)} placeholder="Example: Checked in Availity, no missing items. Rep Maria, ref 12345" /></div>
+                  <button className="btn primary" disabled={!!busy || !said} onClick={() => act("check", { payer_status: said === "none" ? "" : said })}>Record status check</button>
                   {!e.followup && <button className="btn" disabled={!!busy} onClick={() => act("draft_followup")}>{busy === "draft_followup" ? "Drafting…" : "Draft follow-up email"}</button>}
-                  <div className="btns"><button className="btn" onClick={() => setPanel("approve")}>Approved…</button><button className="btn danger" onClick={() => setPanel("deny")}>Denied…</button><button className="btn" onClick={() => { setPanel("panel"); setDate(in6); }}>Panel closed…</button></div>
+                  <div className="btns"><button className="btn" onClick={() => setPanel("approve")}>Approved…</button><button className="btn danger" onClick={() => setPanel("deny")}>Rejected…</button><button className="btn" onClick={() => { setPanel("panel"); setDate(in6); }}>Panel closed…</button></div>
                 </>
               )}
               {wait && panel === "approve" && (
                 <>
                   <div className="field"><label htmlFor="pi">Payer provider ID / PTAN</label><input id="pi" value={payerId} onChange={(x) => setPayerId(x.target.value)} /></div>
                   <div className="field"><label htmlFor="ed">Effective date</label><input id="ed" type="date" value={date} onChange={(x) => setDate(x.target.value)} /></div>
-                  <div className="btns"><button className="btn primary" disabled={!!busy} onClick={() => act("approve")}>Save approval</button><button className="btn" onClick={() => setPanel("")}>Cancel</button></div>
+                  <div className="field"><label htmlFor="an">How was it confirmed?{payerId.trim() ? " (optional)" : ""}</label><input id="an" value={note} onChange={(x) => setNote(x.target.value)} placeholder="Example: Approval letter dated 12/01, saved in documents" /></div>
+                  <div className="btns"><button className="btn primary" disabled={!!busy || (!payerId.trim() && !note.trim())} onClick={() => act("approve")}>Save approval</button><button className="btn" onClick={() => setPanel("")}>Cancel</button></div>
                 </>
               )}
               {wait && panel === "deny" && (
                 <>
                   <div className="field"><label htmlFor="dn">Reason</label><textarea id="dn" rows={2} value={note} onChange={(x) => setNote(x.target.value)} /></div>
-                  <div className="btns"><button className="btn danger" disabled={!!busy} onClick={() => act("deny")}>Record denial</button><button className="btn" onClick={() => setPanel("")}>Cancel</button></div>
+                  <div className="btns"><button className="btn danger" disabled={!!busy || !note.trim()} onClick={() => act("deny")}>Record rejection</button><button className="btn" onClick={() => setPanel("")}>Cancel</button></div>
                 </>
               )}
-              {e.stage < 3 && !panel && <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => { setPanel("panel"); setDate(in6); }}>Payer says the panel is closed…</button>}
+              {[0, 1, 2, 7].includes(e.stage) && !panel && <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => { setPanel("panel"); setDate(in6); }}>Payer says the panel is closed…</button>}
               {panel === "panel" && (
                 <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <b>Panel closed</b>
@@ -189,13 +216,20 @@ export default function EnrollmentPage() {
                 </div>
               )}
               {e.stage === 5 && <span className="chip green" style={{ alignSelf: "flex-start" }}>Enrollment complete</span>}
+              {rejected && !panel && (
+                <div className="card pad" style={{ display: "flex", flexDirection: "column", gap: 10, background: "#FEF2F2" }}>
+                  <span className="chip s8" style={{ alignSelf: "flex-start" }}>Rejected</span>
+                  {lastReason && <span className="small">{lastReason}</span>}
+                  <button className="btn primary" disabled={!!busy} onClick={() => confirm("Start a new application for this payer? The history stays.") && act("reopen")}>Start a new application</button>
+                </div>
+              )}
               <AddTask title={`${e.provider.name}, ${e.payer_name}: `} link={e.href} providerId={e.provider.id} />
               <p className="small muted" style={{ margin: 0 }}>These buttons record what you did. The app does not send, sign or submit anything to the payer for you.</p>
               {busy && <div className="ai"><div className="spin" /><span>Working…</span></div>}
               <details>
                 <summary>Correct the stage by hand</summary>
                 <div className="btns" style={{ marginTop: 8 }}>
-                  {meta.stages.map((s, i) => i !== e.stage && <button key={s} className="btn sm" onClick={() => i === 6 ? (setPanel("panel"), setDate(in6)) : confirm(`Set stage to "${s}"?`) && act("set_stage", { stage: i })}>{s}</button>)}
+                  {meta.stage_order.map((i) => meta.stages[i]).map((s) => [s, meta.stages.indexOf(s)] as const).map(([s, i]) => i !== e.stage && <button key={s} className="btn sm" onClick={() => i === 6 ? (setPanel("panel"), setDate(in6)) : confirm(`Set stage to "${s}"?`) && act("set_stage", { stage: i })}>{s}</button>)}
                 </div>
               </details>
             </div>

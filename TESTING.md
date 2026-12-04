@@ -18,7 +18,7 @@ If something does not match, note the test number and what you saw, and send it 
 - Expect: red message "Wrong email or password". You stay on the sign-in page.
 
 **A2. Correct sign-in** ☐
-- Do: sign in with `admin@yourcompany.com` / `ChangeMe123!`.
+- Do: sign in with `admin@yourcompany.com` and your own password.
 - Expect: the Dashboard opens with "Good day, Admin" and a yellow "Demo AI mode" banner.
 
 **A3. Change password** ☐

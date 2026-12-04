@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { AppContext, Meta, User } from "@/lib/app-context";
 import { Loading } from "@/lib/ui";
+import { AccountGate } from "@/components/gate";
 
 const NAV: [string, string][] = [
   ["dashboard", "Dashboard"], ["tasks", "My tasks"], ["providers", "Providers"], ["groups", "Groups & practices"], ["enrollments", "Payer enrollments"], ["playbooks", "Payer playbooks"],
@@ -63,6 +64,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div></div>
     );
   if (!user || !meta) return <Loading text="Loading CredFlow AI…" />;
+  if (user.must_change_password || (user.mfa_required && !user.mfa_enabled)) return <AccountGate user={user} setUser={setUser} logout={logout} />;
 
   const sec = path.split("/")[1];
   const fu = meta.pending_followups;
@@ -101,10 +103,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               Add <code>ANTHROPIC_API_KEY</code> to <code>backend/.env</code> and restart the backend to turn on Claude.
             </div>
           )}
-          {user.mfa_required && !user.mfa_enabled && (
-            <div className="banner red">
-              <b>Two-factor sign-in is required.</b> <Link href="/settings">Set it up in Settings</Link> before working with provider data.
-            </div>
+          {user.role === "viewer" && (
+            <div className="banner amber"><b>View only.</b> Your account can look at everything but cannot change anything. Ask an admin if you need to make changes.</div>
           )}
           <main>{children}</main>
         </div>

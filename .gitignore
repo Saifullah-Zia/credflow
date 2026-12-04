@@ -20,3 +20,6 @@ backups/
 *.dump
 .env
 *.env
+
+# Test leftovers
+.pytest_cache/

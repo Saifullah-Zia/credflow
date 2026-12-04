@@ -9,7 +9,7 @@ export default function Playbooks() {
   const { data } = useApi<{ payers: number[]; rows: any[] }>("/enrollments");
   const inProgress = (j: number) => {
     const k = data ? data.payers.indexOf(j) : -1;
-    return k < 0 ? 0 : data!.rows.filter((p) => p.cells[k] && p.cells[k].stage > 0 && p.cells[k].stage < 5).length;
+    return k < 0 ? 0 : data!.rows.filter((p) => p.cells[k] && [1, 2, 7, 3, 4].includes(p.cells[k].stage)).length;
   };
   const group = (t: string) => meta.payers.map((y, j) => ({ y, j })).filter((x) => meta.playbooks[x.j].type === t);
   const card = (x: { y: string; j: number }) => {

@@ -35,8 +35,17 @@ def suggested_payers(state: str, has_group: bool) -> list[int]:
     return out
 
 # Only append: the index is stored on each enrollment.
-STAGES = ["Not started", "Data ready", "Needs signature", "Submitted", "Follow-up due", "Approved", "Panel closed"]
+# Stages are stored as list positions, so new ones go at the end. STAGE_ORDER is the order people work through them.
+STAGES = ["Not started", "Data ready", "Needs signature", "Submitted", "Follow-up due", "Approved", "Panel closed",
+          "Signed, ready to submit", "Rejected"]
 PANEL_CLOSED = 6
+SIGNED = 7
+REJECTED = 8
+STAGE_ORDER = [0, 1, 2, 7, 3, 4, 5, 6, 8]
+BEFORE_SUBMIT = (0, 1, 2, 7)
+WAITING_ON_PAYER = (3, 4)
+# What the payer said after submission (recorded with each status check)
+PAYER_STATUS = {"": "No answer yet", "received": "Received by payer", "in_review": "In review", "info_requested": "Payer asked for more information"}
 
 DOC_TYPES = ["CV", "State medical license", "DEA certificate", "State CDS registration", "Board certification", "Training certificate",
              "Malpractice COI", "Malpractice claims history", "Hospital privileges letter", "CAQH attestation", "Diploma", "W-9", "Other"]

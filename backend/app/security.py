@@ -67,19 +67,38 @@ def read_token(token: str, purpose: str = "session") -> int | None:
     return int(data["sub"])
 
 
+# Paths a user may still reach while they must change a temporary password or set up two-factor sign-in.
+OPEN_PATHS = ("/api/auth/", "/api/meta")
+READ_METHODS = ("GET", "HEAD", "OPTIONS")
+
+
 def current_user(
-    db: Session = Depends(get_db), cf_session: str | None = Cookie(default=None)
+    request: Request, db: Session = Depends(get_db), cf_session: str | None = Cookie(default=None)
 ) -> User:
     uid = read_token(cf_session) if cf_session else None
     user = db.get(User, uid) if uid else None
     if not user or not user.active:
         raise HTTPException(status_code=401, detail="Not signed in")
+    path = request.url.path
+    if not path.startswith(OPEN_PATHS):
+        if user.must_change_password:
+            raise HTTPException(403, "Choose your own password first (Settings, My account).")
+        if not user.mfa_enabled and _mfa_required(db):
+            raise HTTPException(403, "Set up two-factor sign-in first. Your admin requires it.")
+        if user.role == "viewer" and request.method not in READ_METHODS:
+            raise HTTPException(403, "Your account can view only. Ask an admin to make this change.")
     now = datetime.now(timezone.utc)
     last = user.last_active
     if last is None or (now - (last if last.tzinfo else last.replace(tzinfo=timezone.utc))).total_seconds() > 300:
         user.last_active = now
         db.commit()
     return user
+
+
+def _mfa_required(db: Session) -> bool:
+    from .models import AppSetting
+    row = db.get(AppSetting, "require_mfa")
+    return bool(row and row.value == "true")
 
 
 def admin_user(user: User = Depends(current_user)) -> User:

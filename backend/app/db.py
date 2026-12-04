@@ -33,10 +33,11 @@ NEW_COLUMNS = {
         "license_verified": "TEXT",
         "archived_at": "TIMESTAMP WITH TIME ZONE",
     },
-    "users": {"failed_logins": "INTEGER DEFAULT 0 NOT NULL", "locked_until": "TIMESTAMP WITH TIME ZONE"},
+    "users": {"failed_logins": "INTEGER DEFAULT 0 NOT NULL", "locked_until": "TIMESTAMP WITH TIME ZONE",
+              "must_change_password": "BOOLEAN DEFAULT FALSE NOT NULL"},
     "followups": {"last_error": "TEXT DEFAULT '' NOT NULL", "sent_to": "VARCHAR(500) DEFAULT '' NOT NULL"},
     "enrollments": {"retry_on": "DATE", "state": "VARCHAR(2) DEFAULT '' NOT NULL", "caqh_status": "VARCHAR(20) DEFAULT 'not_authorized' NOT NULL", 
-        "recred_due": "DATE",
+        "recred_due": "DATE", "payer_status": "VARCHAR(20) DEFAULT '' NOT NULL", "submission_ref": "VARCHAR(120) DEFAULT '' NOT NULL",
     },
     "documents": {
         "archived_at": "TIMESTAMP WITH TIME ZONE",
@@ -66,15 +67,18 @@ def migrate() -> None:
                                          AND ev.text LIKE '%authorized to view CAQH%') THEN 'authorized'
                             WHEN caqh_authorized THEN 'unconfirmed' ELSE 'not_authorized' END"""))
                         conn.execute(text("UPDATE enrollments SET caqh_authorized = (caqh_status = 'authorized')"))
+                    if (table, name) == ("enrollments", "payer_status"):
+                        # Denials used to go back to "Not started" with a flag. They have their own stage now.
+                        conn.execute(text("UPDATE enrollments SET stage = 8 WHERE denied AND stage = 0"))
         # Enrollments are unique per provider, payer AND state now (Medicare MD and Medicare VA for one provider).
-        if insp.has_table("enrollments"):
+        if insp.has_table("enrollments") and not _is_sqlite:
             names = {u["name"] for u in insp.get_unique_constraints("enrollments")}
             if "uq_provider_payer" in names:
                 conn.execute(text("ALTER TABLE enrollments DROP CONSTRAINT uq_provider_payer"))
             if "uq_provider_payer_state" not in names:
                 conn.execute(text("ALTER TABLE enrollments ADD CONSTRAINT uq_provider_payer_state UNIQUE (provider_id, payer, state)"))
         # Groups can list several taxonomies (multi-specialty), so the column holds more than 255 characters.
-        if insp.has_table("practice_groups"):
+        if insp.has_table("practice_groups") and not _is_sqlite:
             col = next((c for c in insp.get_columns("practice_groups") if c["name"] == "taxonomy"), None)
             if col is not None and getattr(col["type"], "length", None):
                 conn.execute(text("ALTER TABLE practice_groups ALTER COLUMN taxonomy TYPE TEXT"))

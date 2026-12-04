@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -12,7 +13,8 @@ async def lifespan(app: FastAPI):
     init_db()
     print("  Email:", f"LIVE (sending as {mailer.email_from()})" if mailer.email_live() else "copy & paste (no SMTP_PASSWORD)")
     print("  AI mode:", "LIVE (Claude API key found)" if ai.ai_live() else "DEMO (no ANTHROPIC_API_KEY: no AI calls are made)")
-    jobs.start()
+    if not os.environ.get("CREDFLOW_NO_JOBS"):  # tests turn the daily thread off
+        jobs.start()
     yield
 
 

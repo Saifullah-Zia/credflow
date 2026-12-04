@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from .. import ai, mailer, portals
 from ..db import get_db
 from ..models import Activity, Document, Enrollment, FollowUp, Provider, User
-from ..payers import FOLLOWUP_AFTER_DAYS, MEDICAID_STATES, PANEL_CLOSED, PAYER_INFO, PAYERS, PLAYBOOKS, RECRED_YEARS, STAGES, STATE_NOTES
+from ..payers import BEFORE_SUBMIT, FOLLOWUP_AFTER_DAYS, MEDICAID_STATES, PANEL_CLOSED, PAYER_STATUS, REJECTED, SIGNED, WAITING_ON_PAYER, PAYER_INFO, PAYERS, PLAYBOOKS, RECRED_YEARS, STAGES, STATE_NOTES
 from ..security import client_ip, current_user
 from ..services import (enr_href, enr_name, application_form, audit, create_followup, days_left, days_pending, enr_out, event, followup_info,
                         followup_out, get_setting, iso, log, parse_date, pending_followup, set_setting)
@@ -70,11 +70,12 @@ def _checks(e: Enrollment) -> list[dict]:
          "tone": "ok" if lic and (not lic.expires_on or days_left(lic.expires_on) > 30) else "wait"},
         {"label": "CAQH profile attested", "status": "Unknown" if caqh is None else ("Due in %d days" % caqh if caqh <= 45 else "Current"),
          "tone": "no" if caqh is None else ("wait" if caqh <= 45 else "ok")},
-        {"label": "Application pre-filled", "status": "Done" if e.stage >= 1 else "Pending", "tone": "ok" if e.stage >= 1 else "no"},
-        {"label": "Provider signature", "status": "Signed" if e.stage >= 3 else ("Waiting" if e.stage == 2 else ": "),
-         "tone": "ok" if e.stage >= 3 else ("wait" if e.stage == 2 else "no")},
-        {"label": "Submitted to payer", "status": ("Completed" if e.stage == 5 else "Panel closed" if e.stage == PANEL_CLOSED else f"Day {days_pending(e)}") if e.stage >= 3 else "Not yet",
-         "tone": "ok" if e.stage >= 3 else "no"},
+        {"label": "Application data prepared", "status": "Done" if e.stage >= 1 else "Pending", "tone": "ok" if e.stage >= 1 else "no"},
+        {"label": "Provider signature", "status": "Signed or not needed" if e.stage in (SIGNED, 3, 4, 5) else ("Waiting" if e.stage == 2 else "Not yet"),
+         "tone": "ok" if e.stage in (SIGNED, 3, 4, 5) else ("wait" if e.stage == 2 else "no")},
+        {"label": "Submitted to payer", "status": {5: "Approved", PANEL_CLOSED: "Panel closed", REJECTED: "Rejected"}.get(e.stage, f"Day {days_pending(e)}" + (f", {PAYER_STATUS[e.payer_status].lower()}" if e.payer_status else ""))
+         if e.stage in (3, 4, 5, PANEL_CLOSED, REJECTED) else "Not yet",
+         "tone": "ok" if e.stage in (3, 4, 5) else "no"},
     ]
 
 
@@ -106,8 +107,11 @@ def _add_months(d: date, n: int) -> date:
 
 
 class ActionIn(BaseModel):
-    action: str  # prefill | send_signature | submit | check | approve | deny | draft_followup | set_stage
+    action: str  # prefill | send_signature | no_signature | signature_received | submit | check | approve | deny | draft_followup | set_stage ...
     note: str = ""
+    reference: str = ""          # submit: confirmation / tracking number from the payer
+    no_reference: bool = False   # submit: the payer gave no number (the person confirms they submitted)
+    payer_status: str | None = None  # check: received | in_review | info_requested | ""
     date: str | None = None
     payer_provider_id: str = ""
     stage: int | None = None
@@ -128,21 +132,48 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
             log(db, user.name, f"Prepared {y} application data for {p.name}", link)
             msg = "Application data is ready below. Copy it into the payer's form or portal."
         elif a == "send_signature":
+            if e.stage != 1:
+                raise HTTPException(400, "Prepare the application data first")
             e.stage = 2
             event(db, e, "Marked as sent to the provider for signature (sent outside the app)", user.name)
             log(db, user.name, f"Marked {y} application as sent to {p.name} for signature", link)
             msg = "Saved: waiting for the provider's signature"
+        elif a == "no_signature":
+            if e.stage != 1:
+                raise HTTPException(400, "Prepare the application data first")
+            e.stage = SIGNED
+            event(db, e, "No provider signature needed for this application" + (f". {body.note.strip()}" if body.note.strip() else ""), user.name)
+            msg = "Ready to submit"
+        elif a == "signature_received":
+            if e.stage != 2:
+                raise HTTPException(400, "This application is not waiting for a signature")
+            e.stage = SIGNED
+            event(db, e, "Provider signature received" + (f" on {parse_date(body.date)}" if parse_date(body.date) else "") + (f". {body.note.strip()}" if body.note.strip() else ""), user.name)
+            log(db, user.name, f"{p.name} signed the {y} application", link)
+            msg = "Signature saved. Ready to submit."
         elif a == "submit":
-            e.stage, e.denied = 3, False
+            if e.stage not in BEFORE_SUBMIT or e.stage == 0:
+                raise HTTPException(400, "Prepare the application data first")
+            if e.stage in (1, 2):
+                raise HTTPException(400, "Record the provider's signature first, or mark that no signature is needed")
+            ref = body.reference.strip()
+            if not ref and not body.no_reference:
+                raise HTTPException(400, "Enter the confirmation or tracking number from the payer, or tick that the payer gave none")
+            e.stage, e.denied, e.payer_status, e.submission_ref = 3, False, "", ref[:120]
             e.submitted_on = parse_date(body.date) or date.today()
-            event(db, e, f"Marked as signed and submitted to {y} (submitted outside the app)" + (f". {body.note}" if body.note else ""), user.name)
+            event(db, e, f"Submitted to {y} (outside the app). " + (f"Reference {ref}" if ref else "The payer gave no reference number") + (f". {body.note.strip()}" if body.note.strip() else ""), user.name)
             log(db, user.name, f"Submitted {p.name} to {y}", link)
             msg = f"Submitted to {y}"
         elif a == "check":
             if e.stage not in (3, 4):
                 raise HTTPException(400, "Only submitted applications can be checked")
             e.last_checked = date.today()
-            event(db, e, f"Status check (day {days_pending(e)}): {body.note or 'still in review'}", user.name)
+            if body.payer_status is not None:
+                if body.payer_status not in PAYER_STATUS:
+                    raise HTTPException(400, "Unknown payer answer")
+                e.payer_status = body.payer_status
+            said = PAYER_STATUS[e.payer_status]
+            event(db, e, f"Status check (day {days_pending(e)}): {said}" + (f". {body.note.strip()}" if body.note.strip() else ""), user.name)
             msg = "Status check recorded"
             if days_pending(e) >= FOLLOWUP_AFTER_DAYS and not pending_followup(e):
                 e.stage = 4
@@ -159,7 +190,9 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
             log(db, "AI", f"Drafted follow-up to {y} for {p.name}", "/followups")
             msg = "Follow-up email drafted"
         elif a == "approve":
-            e.stage, e.denied = 5, False
+            if not body.payer_provider_id.strip() and not body.note.strip():
+                raise HTTPException(400, "Enter the payer provider ID, or say how the approval was confirmed (letter, email, portal)")
+            e.stage, e.denied, e.payer_status = 5, False, ""
             e.payer_provider_id = body.payer_provider_id.strip()
             e.effective_on = parse_date(body.date) or date.today()
             try:
@@ -169,7 +202,8 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
             for f in e.followups:
                 if f.status == "pending":
                     f.status, f.decided_by, f.decided_at = "discarded", user.name, datetime.now(timezone.utc)
-            event(db, e, f"Approved: payer provider ID {e.payer_provider_id or 'not recorded'}, effective {e.effective_on}; re-credentialing due {e.recred_due}", user.name)
+            event(db, e, f"Approved: payer provider ID {e.payer_provider_id or 'not given'}, effective {e.effective_on}; re-credentialing due {e.recred_due}"
+                  + (f". Confirmed by: {body.note.strip()}" if body.note.strip() else ""), user.name)
             log(db, user.name, f"Marked {p.name} approved with {y}", link)
             msg = "Approved and added to the roster"
         elif a == "set_recred":
@@ -177,13 +211,15 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
             event(db, e, f"Re-credentialing due date set to {e.recred_due or 'none'}", user.name)
             msg = "Re-credentialing date saved"
         elif a == "deny":
-            e.stage, e.denied = 0, True
+            if not body.note.strip():
+                raise HTTPException(400, "Write the reason the payer gave")
+            e.stage, e.denied, e.payer_status = REJECTED, True, ""
             for f in e.followups:
                 if f.status == "pending":
                     f.status, f.decided_by, f.decided_at = "discarded", user.name, datetime.now(timezone.utc)
             event(db, e, f"Denied by {y}" + (f": {body.note}" if body.note else ""), user.name)
             log(db, user.name, f"Recorded denial from {y} for {p.name}", link)
-            msg = "Denial recorded; the enrollment is back to Not started"
+            msg = "Rejection recorded"
         elif a == "panel_closed" or (a == "set_stage" and body.stage == PANEL_CLOSED):
             e.stage = PANEL_CLOSED
             e.retry_on = parse_date(body.date) or _add_months(date.today(), 6)
@@ -194,9 +230,12 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
             log(db, user.name, f"{y} panel closed for {p.name}", link)
             msg = f"Saved as panel closed. It will show on the dashboard near {e.retry_on}."
         elif a == "reopen":
-            e.stage, e.retry_on = 0, None
-            event(db, e, f"{y} panel is open again. Starting a new application.", user.name)
-            log(db, user.name, f"{y} panel open again for {p.name}", link)
+            if e.stage not in (PANEL_CLOSED, REJECTED):
+                raise HTTPException(400, "Only closed or rejected applications can start over")
+            was = e.stage
+            e.stage, e.retry_on, e.payer_status, e.submission_ref, e.submitted_on, e.last_checked = 0, None, "", "", None, None
+            event(db, e, f"{y} panel is open again. Starting a new application." if was == PANEL_CLOSED else "Starting a new application after the rejection.", user.name)
+            log(db, user.name, f"New {y} application started for {p.name}", link)
             msg = "Back to Not started. Pre-fill the application when you are ready."
         elif a == "set_retry":
             e.retry_on = parse_date(body.date)
@@ -207,7 +246,7 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
                 raise HTTPException(400, "Choose a valid stage")
             e.retry_on = None
             e.stage = body.stage
-            if body.stage >= 3 and not e.submitted_on:
+            if body.stage in (3, 4, 5) and not e.submitted_on:
                 e.submitted_on = date.today()
             event(db, e, f"Stage changed by hand to {STAGES[body.stage]}", user.name)
             audit(db, user.name, f"Changed {p.name} / {y} stage to {STAGES[body.stage]}", client_ip(request))
@@ -316,7 +355,7 @@ def package(pid: int, payer: int, request: Request, state: str = "", db: Session
 @router.post("/enrollments/prefill-all")
 def prefill_all(provider_id: int | None = None, db: Session = Depends(get_db), user: User = Depends(current_user)):
     stmt = (select(Enrollment).join(Provider).options(selectinload(Enrollment.provider))
-            .where(Enrollment.stage == 0, Enrollment.denied.is_(False), Provider.archived_at.is_(None)))
+            .where(Enrollment.stage == 0, Provider.archived_at.is_(None)))
     if provider_id:
         stmt = stmt.where(Enrollment.provider_id == provider_id)
     rows = db.scalars(stmt).all()
@@ -489,6 +528,10 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
             y = enr_name(e)
             if e.stage == 2:
                 queue.append({"kind": "signature", "label": "Signature", "text": f"{p.name}: {y} application needs provider signature", "href": enr_href(e), "sort": 0, "key": f"signature:{e.id}", "pid": p.id})
+            if e.stage == SIGNED:
+                queue.append({"kind": "submit", "label": "Submit", "text": f"{p.name}: {y} application is signed. Submit it to the payer.", "href": enr_href(e), "sort": 0, "key": f"submit:{e.id}", "pid": p.id})
+            if e.stage in WAITING_ON_PAYER and e.payer_status == "info_requested":
+                queue.append({"kind": "info", "label": "Payer asks", "text": f"{p.name}: {y} asked for more information. Send it and record the check.", "href": enr_href(e), "sort": -1, "key": f"info:{e.id}:{e.last_checked}", "pid": p.id})
             fu = pending_followup(e)
             for g in e.followups:
                 if g.status == "approved_manual":
@@ -510,7 +553,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
             dl = days_left(d.expires_on)
             if dl is not None and dl <= 45:
                 queue.append({"kind": "expiring", "label": "Expired" if dl < 0 else "Expiring", "text": f"{p.name}: {d.doc_type} " + (f"expired {-dl} days ago" if dl < 0 else f"expires in {dl} days"), "href": "/expirables", "sort": dl, "key": f"doc:{d.id}:{d.expires_on}", "pid": p.id})
-    order = {"signature": 0, "followup": 1, "expiring": 2, "caqh": 3, "recred": 4, "check": 5, "retry": 6}
+    order = {"info": -2, "submit": -1, "signature": 0, "followup": 1, "expiring": 2, "caqh": 3, "recred": 4, "check": 5, "retry": 6}
     queue.sort(key=lambda q: (order[q["kind"]], q["sort"]))
     activity = db.scalars(select(Activity).order_by(Activity.id.desc()).limit(10)).all()
     raw = get_setting(db, "last_daily_summary")

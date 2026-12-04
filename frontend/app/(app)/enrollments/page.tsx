@@ -28,14 +28,14 @@ export default function Enrollments() {
           <div className="field">
             <select value={sf} onChange={(e) => setSf(e.target.value)} aria-label="Filter by stage">
               <option value="all">All stages</option>
-              {meta.stages.map((s, i) => <option key={s} value={i}>{s}</option>)}
+              {meta.stage_order.map((i) => <option key={i} value={i}>{meta.stages[i]}</option>)}
             </select>
           </div>
           <button className="btn primary" disabled={busy} onClick={bulk}>Prepare data for all not started</button>
         </div>
       </div>
       <section className="card">
-        <div className="head"><h3>Enrollment matrix</h3><div className="legend">{meta.stages.map((s, i) => <span key={s}><i className={"dot s" + i} />{s}</span>)}</div></div>
+        <div className="head"><h3>Enrollment matrix</h3><div className="legend">{meta.stage_order.map((i) => <span key={i}><i className={"dot s" + i} />{meta.stages[i]}</span>)}</div></div>
         {error ? <ErrorBox error={error} retry={reload} /> : !data ? <Loading /> : (
           <div className="scroll">
             <table className="matrix" style={{ minWidth: 1000 }}>

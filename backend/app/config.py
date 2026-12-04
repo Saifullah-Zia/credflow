@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     secret_key: str = ""
     encryption_key: str = ""
     admin_email: str = "admin@yourcompany.com"
-    admin_password: str = "ChangeMe123!"
+    admin_password: str = ""  # empty: a random first password is made and printed once
     seed_sample_data: bool = True
     cookie_secure: bool = False
     storage_dir: str = str(BASE_DIR / "storage")

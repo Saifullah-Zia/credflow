@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import ai, mailer, portals
 from ..db import get_db
 from ..models import AIUsage, AuditLog, FollowUp, Task, User
-from ..payers import PAYER_INFO, AI_MODELS, CDS_STATES, DISCLOSURES, DOC_TYPES, MEDICAID_STATES, PAYERS, PLAYBOOKS, STAGES, STEP_OWNERS
+from ..payers import PAYER_INFO, PAYER_STATUS, STAGE_ORDER, AI_MODELS, CDS_STATES, DISCLOSURES, DOC_TYPES, MEDICAID_STATES, PAYERS, PLAYBOOKS, STAGES, STEP_OWNERS
 from ..security import admin_user, client_ip, current_user, hash_password
 from ..services import DEFAULT_SETTINGS, all_settings, audit, get_setting, iso, log, set_setting
 
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api", tags=["admin"])
 def meta(db: Session = Depends(get_db), user: User = Depends(current_user)):
     s = all_settings(db)
     return {
-        "payers": PAYERS, "payer_info": PAYER_INFO, "stages": STAGES, "playbooks": PLAYBOOKS, "step_owners": STEP_OWNERS, "medicaid_states": MEDICAID_STATES,
+        "payers": PAYERS, "payer_info": PAYER_INFO, "stages": STAGES, "stage_order": STAGE_ORDER, "payer_status": PAYER_STATUS, "playbooks": PLAYBOOKS, "step_owners": STEP_OWNERS, "medicaid_states": MEDICAID_STATES,
         "doc_types": DOC_TYPES, "models": AI_MODELS, "ai_live": ai.ai_live(), "settings": s,
         "model_name": AI_MODELS.get(s["ai_model"], AI_MODELS["sonnet"])["name"],
         "apply_steps": portals.APPLY_STEPS, "payer_links": {j: [portals._l(x) for x in v] for j, v in portals.PAYER_LINKS.items()},
@@ -47,6 +47,8 @@ def update_settings(body: SettingsIn, request: Request, db: Session = Depends(ge
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is None or k not in DEFAULT_SETTINGS:
             continue
+        if k == "require_mfa" and v is True and not user.mfa_enabled:
+            raise HTTPException(400, "Turn on two-factor sign-in for your own account first (My account), so you are not locked out.")
         if k == "ai_model" and v not in AI_MODELS:
             raise HTTPException(400, "Unknown model")
         value = ("true" if v else "false") if isinstance(v, bool) else str(v).strip()
@@ -58,8 +60,11 @@ def update_settings(body: SettingsIn, request: Request, db: Session = Depends(ge
 
 @router.get("/users")
 def users(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    return [{"id": u.id, "name": u.name, "email": u.email, "role": u.role, "mfa_enabled": u.mfa_enabled, "active": u.active,
+    return [{"id": u.id, "name": u.name, "email": u.email, "role": u.role, "mfa_enabled": u.mfa_enabled, "active": u.active, "must_change_password": u.must_change_password,
              "last_active": iso(u.last_active), "locked": bool(u.locked_until and (u.locked_until if u.locked_until.tzinfo else u.locked_until.replace(tzinfo=timezone.utc)) > datetime.now(timezone.utc))} for u in db.scalars(select(User).order_by(User.name))]
+
+
+ROLES = ("admin", "specialist", "viewer")  # viewer: can look at everything, change nothing
 
 
 class UserIn(BaseModel):
@@ -78,9 +83,47 @@ def create_user(body: UserIn, request: Request, db: Session = Depends(get_db), u
         raise HTTPException(400, "A user with this email already exists")
     if len(body.password) < 10:
         raise HTTPException(400, "Temporary password needs at least 10 characters")
-    u = User(name=body.name.strip(), email=email, role="admin" if body.role == "admin" else "specialist", password_hash=hash_password(body.password))
+    u = User(name=body.name.strip(), email=email, role=body.role if body.role in ROLES else "specialist",
+             password_hash=hash_password(body.password), must_change_password=True)
     db.add(u)
     audit(db, user.name, f"Added team member {u.name} ({u.role})", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+class RoleIn(BaseModel):
+    role: str
+
+
+@router.post("/users/{uid}/role")
+def set_role(uid: int, body: RoleIn, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "User not found")
+    if body.role not in ROLES:
+        raise HTTPException(400, "Choose admin, specialist or viewer")
+    if u.id == user.id and body.role != "admin":
+        raise HTTPException(400, "You cannot remove your own admin rights")
+    u.role = body.role
+    audit(db, user.name, f"Changed {u.name} to {body.role}", client_ip(request))
+    db.commit()
+    return {"ok": True}
+
+
+class TempPasswordIn(BaseModel):
+    password: str
+
+
+@router.post("/users/{uid}/temp-password")
+def temp_password(uid: int, body: TempPasswordIn, request: Request, db: Session = Depends(get_db), user: User = Depends(admin_user)):
+    """For someone who forgot their password: they sign in with this once, then must choose their own."""
+    u = db.get(User, uid)
+    if not u:
+        raise HTTPException(404, "User not found")
+    if len(body.password) < 10:
+        raise HTTPException(400, "Temporary password needs at least 10 characters")
+    u.password_hash, u.must_change_password, u.failed_logins, u.locked_until = hash_password(body.password), True, 0, None
+    audit(db, user.name, f"Set a temporary password for {u.name}", client_ip(request))
     db.commit()
     return {"ok": True}
 

@@ -2,6 +2,7 @@
 
 Run by hand to reset sample data:  python -m app.seed --reset
 """
+import secrets
 import sys
 from datetime import date, timedelta
 
@@ -61,8 +62,10 @@ def init_db() -> None:
     migrate()
     with SessionLocal() as db:
         if not db.scalar(select(func.count()).select_from(User)):
-            db.add(User(email=settings.admin_email.lower(), name="Admin", role="admin", password_hash=hash_password(settings.admin_password)))
-            print(f"\n  Created admin login: {settings.admin_email} / {settings.admin_password}  (change it in Settings)\n")
+            first = settings.admin_password or secrets.token_urlsafe(12)
+            db.add(User(email=settings.admin_email.lower(), name="Admin", role="admin", password_hash=hash_password(first),
+                        must_change_password=True))
+            print(f"\n  Created admin login: {settings.admin_email} / {first}\n  You will be asked to choose your own password at first sign-in.\n")
         if settings.seed_sample_data and not db.scalar(select(func.count()).select_from(Provider)):
             seed_sample(db)
         db.commit()

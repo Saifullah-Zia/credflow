@@ -5,6 +5,8 @@ import { api, useApi } from "@/lib/api";
 import { useApp } from "@/lib/app-context";
 import { fmtDateTime } from "@/lib/ui";
 
+const ROLES: [string, string][] = [["specialist", "Credentialing specialist"], ["admin", "Admin"], ["viewer", "View only"]];
+
 export default function Settings() {
   const { user, meta, reloadMeta, toast, setUser } = useApp();
   const isAdmin = user.role === "admin";
@@ -36,6 +38,14 @@ export default function Settings() {
   }
   async function addUser() {
     try { await api("/users", { body: nu }); setNu({ name: "", email: "", role: "specialist", password: "" }); reloadUsers(); toast("Team member added: give them the temporary password"); } catch (e: any) { toast(e.message, true); }
+  }
+  async function setRole(id: number, role: string) {
+    try { await api(`/users/${id}/role`, { body: { role } }); reloadUsers(); toast("Role changed"); } catch (e: any) { toast(e.message, true); }
+  }
+  async function tempPw(u: any) {
+    const p = prompt(`New temporary password for ${u.name} (10 or more characters). They must choose their own after signing in.`);
+    if (!p) return;
+    try { await api(`/users/${u.id}/temp-password`, { body: { password: p } }); reloadUsers(); toast("Temporary password set. Give it to them in person or by phone."); } catch (e: any) { toast(e.message, true); }
   }
   async function userAct(id: number, path: string, msg: string) {
     try { await api(`/users/${id}/${path}`, { method: "POST" }); reloadUsers(); toast(msg); } catch (e: any) { toast(e.message, true); }
@@ -87,12 +97,16 @@ export default function Settings() {
                   {(users || []).map((u) => (
                     <tr key={u.id} style={{ opacity: u.active ? 1 : 0.5 }}>
                       <td><b>{u.name}</b><div className="small muted">{u.email}</div></td>
-                      <td>{u.role === "admin" ? "Admin" : "Credentialing specialist"}{!u.active && " (deactivated)"}</td>
+                      <td>{isAdmin && u.id !== user.id
+                        ? <select aria-label={"Role for " + u.name} value={u.role} onChange={(e) => setRole(u.id, e.target.value)}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                        : ROLES.find(([k]) => k === u.role)?.[1] || u.role}{!u.active && " (deactivated)"}
+                        {u.must_change_password && <div><span className="chip amber">Must choose a password</span></div>}</td>
                       <td><span className={"chip " + (u.mfa_enabled ? "green" : "gray")}>{u.mfa_enabled ? "On" : "Off"}</span></td>
                       <td>{fmtDateTime(u.last_active)}</td>
                       {isAdmin && <td><div className="btns">
                         {u.id !== user.id && <button className="btn sm" onClick={() => userAct(u.id, "toggle-active", u.active ? "Deactivated" : "Re-activated")}>{u.active ? "Deactivate" : "Re-activate"}</button>}
                         {u.locked && <button className="btn sm" onClick={() => userAct(u.id, "unlock", "Sign-in unlocked")}>Unlock</button>}
+                        {u.id !== user.id && <button className="btn sm" onClick={() => tempPw(u)}>Temporary password</button>}
                         {u.mfa_enabled && <button className="btn sm" onClick={() => confirm("Reset this person's two-factor? They will need to set it up again.") && userAct(u.id, "reset-mfa", "Two-factor reset")}>Reset MFA</button>}
                       </div></td>}
                     </tr>
@@ -104,7 +118,7 @@ export default function Settings() {
               <div className="pad grid g5" style={{ borderTop: "1px solid var(--line)", alignItems: "end" }}>
                 <div className="field"><label htmlFor="nn">Name</label><input id="nn" value={nu.name} onChange={(e) => setNu({ ...nu, name: e.target.value })} /></div>
                 <div className="field"><label htmlFor="ne">Email</label><input id="ne" type="email" value={nu.email} onChange={(e) => setNu({ ...nu, email: e.target.value })} /></div>
-                <div className="field"><label htmlFor="nr">Role</label><select id="nr" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}><option value="specialist">Specialist</option><option value="admin">Admin</option></select></div>
+                <div className="field"><label htmlFor="nr">Role</label><select id="nr" value={nu.role} onChange={(e) => setNu({ ...nu, role: e.target.value })}>{ROLES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
                 <div className="field"><label htmlFor="np">Temporary password</label><input id="np" value={nu.password} onChange={(e) => setNu({ ...nu, password: e.target.value })} /></div>
                 <button className="btn primary" disabled={!nu.name || !nu.email || !nu.password} onClick={addUser}>+ Add member</button>
               </div>
@@ -116,7 +130,7 @@ export default function Settings() {
             {fixed("Audit log", "Sign-ins, reveals, file opens, uploads, setting changes and approvals are recorded.")}
             {fixed("Human approval before sending", "AI drafts emails; a person must approve before anything goes to a payer.")}
             {tg("mask_sensitive", "Mask date of birth", "Show only the birth year until someone clicks Reveal (logged). SSN is always masked.")}
-            {tg("require_mfa", "Require two-factor sign-in", "Shows a warning to every user who has not set up an authenticator app.")}
+            {tg("require_mfa", "Require two-factor sign-in", "Everyone without an authenticator app must set one up at their next sign-in before they can use the app.")}
           </section>
           <section className="card">
             <div className="head"><h3>Audit log (latest 50)</h3></div>

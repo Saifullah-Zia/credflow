@@ -20,6 +20,8 @@ MAX_TRIES = 5            # wrong passwords or codes in a row before the account 
 LOCK_MINUTES = 15
 IP_LIMIT = 20            # failed sign-ins from one computer within the window
 _ip_fails: dict[str, list[float]] = {}
+# Passwords that were published in old versions of the docs. Anyone still using one must change it.
+KNOWN_DEFAULTS = ("ChangeMe123!",)
 
 
 def _ip_blocked(ip: str) -> bool:
@@ -56,7 +58,7 @@ def _ok(u: User) -> None:
 
 def user_out(u: User, db: Session) -> dict:
     return {"id": u.id, "email": u.email, "name": u.name, "role": u.role, "mfa_enabled": u.mfa_enabled,
-            "mfa_required": get_setting(db, "require_mfa") == "true"}
+            "mfa_required": get_setting(db, "require_mfa") == "true", "must_change_password": u.must_change_password}
 
 
 def _set_session(resp: Response, u: User) -> None:
@@ -80,6 +82,8 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     if not u or not u.active or not check_password(body.password, u.password_hash):
         _failed(db, u if u and u.active else None, body.email.strip(), ip, "Failed sign-in")
         raise HTTPException(401, "Wrong email or password")
+    if body.password in KNOWN_DEFAULTS:
+        u.must_change_password = True
     if not u.mfa_enabled:
         _ok(u)
     if u.mfa_enabled:
@@ -166,7 +170,12 @@ def change_password(body: PasswordIn, request: Request, user: User = Depends(cur
         raise HTTPException(400, "Current password is wrong")
     if len(body.new) < 10:
         raise HTTPException(400, "Use at least 10 characters")
+    if body.new == body.current:
+        raise HTTPException(400, "Choose a password different from the current one")
+    if body.new in KNOWN_DEFAULTS or body.new.lower() in (user.email.lower(), "password123", "1234567890"):
+        raise HTTPException(400, "This password is too easy to guess. Choose another one.")
     user.password_hash = hash_password(body.new)
+    user.must_change_password = False
     audit(db, user.name, "Changed password", client_ip(request))
     db.commit()
     return {"ok": True}

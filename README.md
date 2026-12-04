@@ -8,7 +8,7 @@ Provider credentialing and payer enrollment workspace: master profiles, an encry
 
 1. **First time only:** double-click `setup.bat`.
 2. Double-click `start.bat`. It opens two windows (backend and frontend) and then http://localhost:3000.
-3. Sign in with **admin@yourcompany.com / ChangeMe123!**. Change the password under **Settings → My account**, and set up two-factor sign-in there.
+3. Sign in with **admin@yourcompany.com** and the first password printed in the backend window (or the `ADMIN_PASSWORD` you set in `backend/.env`). The app then asks you to choose your own password. Set up two-factor sign-in under **Settings, My account**.
 
 To stop, close the two windows.
 

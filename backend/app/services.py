@@ -98,7 +98,7 @@ def enr_out(e: Enrollment) -> dict:
     return {
         "id": e.id, "provider_id": e.provider_id, "payer": e.payer, "payer_name": enr_name(e), "stage": e.stage,
         "state": e.state, "href": enr_href(e),
-        "stage_name": STAGES[e.stage], "caqh_authorized": e.caqh_status == "authorized", "caqh_status": e.caqh_status, "submitted_on": iso(e.submitted_on), "recred_due": iso(e.recred_due), "recred_days": days_left(e.recred_due),
+        "stage_name": STAGES[e.stage], "payer_status": e.payer_status, "submission_ref": e.submission_ref, "caqh_authorized": e.caqh_status == "authorized", "caqh_status": e.caqh_status, "submitted_on": iso(e.submitted_on), "recred_due": iso(e.recred_due), "recred_days": days_left(e.recred_due),
         "days": days_pending(e), "last_checked": iso(e.last_checked), "payer_provider_id": e.payer_provider_id,
         "effective_on": iso(e.effective_on), "denied": e.denied,
         "retry_on": iso(e.retry_on), "retry_days": days_left(e.retry_on),

@@ -1,13 +1,13 @@
 "use client";
 import { createContext, useContext, useEffect } from "react";
 
-export type User = { id: number; email: string; name: string; role: string; mfa_enabled: boolean; mfa_required: boolean };
+export type User = { id: number; email: string; name: string; role: string; mfa_enabled: boolean; mfa_required: boolean; must_change_password?: boolean };
 export type Playbook = {
   type: string; channel: string; portal: string; verified: boolean; prereq: string[]; forms: string[]; docs: string[];
   steps: string[]; timeline: string; followup: string; recred: string; followup_days: number;
 };
 export type Meta = {
-  payers: string[]; payer_info: { all?: boolean; not_in?: string[]; states?: string[]; group?: boolean }[]; stages: string[]; playbooks: Playbook[]; step_owners: string[]; medicaid_states: Record<string, [string, string]>;
+  payers: string[]; payer_info: { all?: boolean; not_in?: string[]; states?: string[]; group?: boolean }[]; stages: string[]; stage_order: number[]; payer_status: Record<string, string>; playbooks: Playbook[]; step_owners: string[]; medicaid_states: Record<string, [string, string]>;
   doc_types: string[]; models: Record<string, { id: string; name: string; in: number; out: number }>; ai_live: boolean;
   settings: Record<string, string>; model_name: string; pending_followups: number; my_tasks: number;
   email_live: boolean; email_from: string; payer_emails: string[];

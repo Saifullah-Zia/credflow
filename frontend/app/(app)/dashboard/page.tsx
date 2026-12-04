@@ -6,7 +6,7 @@ import { AddTask } from "@/components/tasks";
 import { useApp } from "@/lib/app-context";
 import { ErrorBox, fmtDateTime, fmtTime, Loading } from "@/lib/ui";
 
-const TAG: Record<string, string> = { signature: "red", followup: "amber", expiring: "blue", caqh: "teal", recred: "teal", check: "gray", retry: "amber" };
+const TAG: Record<string, string> = { info: "red", submit: "blue", signature: "red", followup: "amber", expiring: "blue", caqh: "teal", recred: "teal", check: "gray", retry: "amber" };
 
 export default function Dashboard() {
   const { user, meta } = useApp();
@@ -35,8 +35,8 @@ export default function Dashboard() {
         </section>
       )}
       <section className="grid g5">
-        {kpi("Total enrollments", data.total)}{kpi("Data ready", c[1], "#115E59")}{kpi("Need signature", c[2], "#B91C1C")}
-        {kpi("Submitted / waiting", c[3] + c[4], "#1E40AF")}{kpi("Approved", c[5], "#166534")}
+        {kpi("Data ready", c[1], "#115E59")}{kpi("Need signature", c[2], "#B91C1C")}{kpi("Ready to submit", c[7] || 0, "#3730A3")}
+        {kpi("Waiting on payer", c[3] + c[4], "#1E40AF")}{kpi("Approved", c[5], "#166534")}
       </section>
       <div className="split">
         <section className="card main">
@@ -55,9 +55,9 @@ export default function Dashboard() {
           </div>
         </section>
         <section className="card aside">
-          <div className="head"><h3>Pipeline</h3></div>
+          <div className="head"><h3>Pipeline</h3><span className="small muted">{data.total} enrollments</span></div>
           <div className="pad" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {meta.stages.map((s, i) => (
+            {meta.stage_order.map((i) => [meta.stages[i], i] as const).map(([s, i]) => (
               <div key={s}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}><span>{s}</span><b>{c[i]}</b></div>
                 <div className="bar"><i style={{ width: (c[i] / tot) * 100 + "%" }} /></div>

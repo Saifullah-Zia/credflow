@@ -15,12 +15,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(32), default="specialist")  # admin | specialist
+    role: Mapped[str] = mapped_column(String(32), default="specialist")  # admin | specialist | viewer (read only)
     password_hash: Mapped[str] = mapped_column(String(255))
     totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=False)  # temporary password set by an admin
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     last_active: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -132,6 +133,8 @@ class Enrollment(Base):
     payer_provider_id: Mapped[str] = mapped_column(String(64), default="")
     effective_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     denied: Mapped[bool] = mapped_column(Boolean, default=False)
+    payer_status: Mapped[str] = mapped_column(String(20), default="")  # see payers.PAYER_STATUS
+    submission_ref: Mapped[str] = mapped_column(String(120), default="")  # confirmation / tracking number from the payer
     retry_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # panel closed: when to ask again
     recred_due: Mapped[date | None] = mapped_column(Date, nullable=True)  # next re-credentialing / revalidation
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
