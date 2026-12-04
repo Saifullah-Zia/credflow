@@ -13,6 +13,7 @@ ENV_FILE = BASE_DIR / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
+    environment: str = "development"  # development | production
     anthropic_api_key: str = ""
     database_url: str = ""
     secret_key: str = ""
@@ -29,10 +30,20 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     mail_from_name: str = ""
+    # Production (Railway)
+    cors_origins: str = ""  # comma separated, e.g. https://app.example.com,chrome-extension://<extension id>
+    run_jobs: bool = True  # set false on extra replicas; jobs are also protected by a database lock
+    log_level: str = "INFO"
+
+    @property
+    def production(self) -> bool:
+        return self.environment.lower() == "production"
 
 
 def _ensure_env_file() -> None:
-    """Create backend/.env with fresh secrets on first start."""
+    """Create backend/.env with fresh secrets on first start (development only; production reads real environment variables)."""
+    if os.environ.get("ENVIRONMENT", "").lower() == "production":
+        return
     if not ENV_FILE.exists():
         example = BASE_DIR / ".env.example"
         ENV_FILE.write_text(example.read_text(encoding="utf-8") if example.exists() else "", encoding="utf-8")
@@ -69,5 +80,14 @@ elif settings.database_url.startswith("postgres://"):
     settings.database_url = "postgresql+psycopg://" + settings.database_url[len("postgres://"):]
 elif settings.database_url.startswith("postgresql://"):
     settings.database_url = "postgresql+psycopg://" + settings.database_url[len("postgresql://"):]
+
+if settings.production:
+    missing = [k for k in ("database_url", "secret_key", "encryption_key") if not os.environ.get(k.upper())]
+    if missing:
+        raise RuntimeError("Production needs these environment variables: " + ", ".join(m.upper() for m in missing))
+    if settings.database_url.startswith("sqlite"):
+        raise RuntimeError("Production needs PostgreSQL (DATABASE_URL), not SQLite")
+    settings.cookie_secure = True  # HTTPS only
+    settings.seed_sample_data = False  # never load sample providers into production
 
 Path(settings.storage_dir).mkdir(parents=True, exist_ok=True)

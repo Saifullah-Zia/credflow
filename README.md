@@ -71,8 +71,10 @@ frontend/  Next.js 16 + React (TypeScript); forwards /api/* to the backend
 Reset the 5 sample providers: `cd backend` then `.venv\Scripts\python.exe -m app.seed --reset`.
 To start with no sample data, set `SEED_SAMPLE_DATA=false` in `backend/.env` before the first start, or delete the sample providers in the app.
 
-## Deploying to Railway (later)
+## Deploying to Railway
 
-1. Create a project with a **PostgreSQL** database.
-2. **Backend service:** root directory `backend`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Variables: `DATABASE_URL` (from the Postgres service), `SECRET_KEY`, `ENCRYPTION_KEY` (copy from your local `.env` if you move data), `ANTHROPIC_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `COOKIE_SECURE=true`, `SEED_SAMPLE_DATA=false`. Attach a **volume** at `/app/storage` and set `STORAGE_DIR=/app/storage`.
-3. **Frontend service:** root directory `frontend`, build `npm run build`, start `npm start`. Variable: `BACKEND_URL` set to the backend's internal Railway URL.
+See **DEPLOY-RAILWAY.md**: PostgreSQL, a private backend with a storage volume, the public web service with your own domain, backups and recovery, and the checklist before real data goes in. Security notes are in **SECURITY.md**.
+
+## Chrome extension
+
+The CredFlow side panel for payer portals lives in `extension/`. See **extension/README.md** to build it, load it in Chrome and run its tests against the synthetic mock portal.

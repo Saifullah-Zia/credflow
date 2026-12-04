@@ -15,7 +15,7 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(255))
-    role: Mapped[str] = mapped_column(String(32), default="specialist")  # admin | specialist | viewer (read only)
+    role: Mapped[str] = mapped_column(String(32), default="specialist")  # admin (super admin) | manager | specialist | viewer (read only)
     password_hash: Mapped[str] = mapped_column(String(255))
     totp_secret_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     failed_logins: Mapped[int] = mapped_column(Integer, default=0)
@@ -48,11 +48,13 @@ class Provider(Base):
     __tablename__ = "providers"
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(255))
+    suffix: Mapped[str] = mapped_column(String(40), default="")  # professional suffix, e.g. MD, DO, NP
     specialty: Mapped[str] = mapped_column(String(255), default="")
     npi: Mapped[str] = mapped_column(String(10), default="", index=True)
     state: Mapped[str] = mapped_column(String(2), default="")
     email: Mapped[str] = mapped_column(String(255), default="")
     phone: Mapped[str] = mapped_column(String(64), default="")
+    fax: Mapped[str] = mapped_column(String(64), default="")
     ssn_enc: Mapped[str | None] = mapped_column(Text, nullable=True)  # encrypted full SSN
     ssn_last4: Mapped[str] = mapped_column(String(4), default="")
     dob_enc: Mapped[str | None] = mapped_column(Text, nullable=True)  # encrypted date of birth
@@ -76,7 +78,11 @@ class Provider(Base):
         order_by="Document.id")
     all_documents: Mapped[list["Document"]] = relationship(back_populates="provider", cascade="all, delete-orphan")
     work_history: Mapped[list["WorkHistory"]] = relationship(back_populates="provider", cascade="all, delete-orphan")
+    licenses: Mapped[list["License"]] = relationship(cascade="all, delete-orphan", order_by="License.id")
+    locations: Mapped[list["Location"]] = relationship(cascade="all, delete-orphan", order_by="Location.id")
     enrollments: Mapped[list["Enrollment"]] = relationship(back_populates="provider", cascade="all, delete-orphan")
+    education: Mapped[list["Education"]] = relationship(cascade="all, delete-orphan", order_by="Education.id")
+    contacts: Mapped[list["ProviderContact"]] = relationship(cascade="all, delete-orphan", order_by="ProviderContact.id")
 
 
 class WorkHistory(Base):
@@ -113,6 +119,8 @@ class Document(Base):
     uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     archived_by: Mapped[str] = mapped_column(String(255), default="")
+    replaces_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the older version this one replaced
+    sha256: Mapped[str] = mapped_column(String(64), default="", index=True)  # to spot the same file uploaded twice
 
     provider: Mapped[Provider] = relationship(back_populates="all_documents")
 
@@ -134,7 +142,10 @@ class Enrollment(Base):
     effective_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     denied: Mapped[bool] = mapped_column(Boolean, default=False)
     payer_status: Mapped[str] = mapped_column(String(20), default="")  # see payers.PAYER_STATUS
-    submission_ref: Mapped[str] = mapped_column(String(120), default="")  # confirmation / tracking number from the payer
+    submission_ref: Mapped[str] = mapped_column(String(120), default="")
+    signature_sent_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    signature_received_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    location_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # practice location this enrollment is for  # confirmation / tracking number from the payer
     retry_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # panel closed: when to ask again
     recred_due: Mapped[date | None] = mapped_column(Date, nullable=True)  # next re-credentialing / revalidation
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -228,3 +239,227 @@ class Task(Base):
 
     provider: Mapped[Provider | None] = relationship()
     assignee: Mapped[User | None] = relationship()
+
+
+class License(Base):
+    """One license or registration. A provider can hold several (one per state, plus CDS and DEA)."""
+    __tablename__ = "licenses"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(40), default="State license")  # see payers.LICENSE_KINDS
+    state: Mapped[str] = mapped_column(String(2), default="")
+    number: Mapped[str] = mapped_column(String(100), default="")
+    issued_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    expires_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | pending | expired | inactive
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    document_id: Mapped[int | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    verified_by: Mapped[str] = mapped_column(String(255), default="")
+    verify_note: Mapped[str] = mapped_column(String(500), default="")  # where it was checked, e.g. state board website
+    source: Mapped[str] = mapped_column(String(40), default="manual")  # manual | document
+    issuer: Mapped[str] = mapped_column(String(255), default="")  # certifying board for a board certification
+    specialty: Mapped[str] = mapped_column(String(255), default="")  # board certification specialty
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Location(Base):
+    """A place the provider sees patients (or the mailing / billing address)."""
+    __tablename__ = "locations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(255), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="practice")  # practice | mailing | billing
+    address: Mapped[str] = mapped_column(String(500), default="")
+    state: Mapped[str] = mapped_column(String(2), default="")
+    phone: Mapped[str] = mapped_column(String(64), default="")
+    fax: Mapped[str] = mapped_column(String(64), default="")
+    is_primary: Mapped[bool] = mapped_column(Boolean, default=False)
+    accepting_new: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PlaybookEdit(Base):
+    """Changes an admin made to a payer playbook (state "" = all states). Overrides the built-in text."""
+    __tablename__ = "playbook_edits"
+    __table_args__ = (UniqueConstraint("payer", "state", name="uq_playbook_payer_state"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    payer: Mapped[int] = mapped_column(Integer)
+    state: Mapped[str] = mapped_column(String(2), default="")
+    data: Mapped[str] = mapped_column(Text, default="{}")  # JSON of the changed fields
+    source: Mapped[str] = mapped_column(String(500), default="")  # where the information came from (URL, phone call)
+    verified_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    verified_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class JobRun(Base):
+    """One run of a scheduled job. run_key is unique so the same day's job cannot run twice."""
+    __tablename__ = "job_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job: Mapped[str] = mapped_column(String(40), index=True)
+    run_key: Mapped[str] = mapped_column(String(80), unique=True)
+    status: Mapped[str] = mapped_column(String(12), default="running")  # running | ok | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    started_by: Mapped[str] = mapped_column(String(255), default="Schedule")
+
+
+class ProviderLink(Base):
+    """A private link a provider uses to upload documents and answer questions, without an account."""
+    __tablename__ = "provider_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    request: Mapped[str] = mapped_column(Text, default="{}")  # JSON: {"docs": [...], "questions": [...], "message": ""}
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    uploads: Mapped[int] = mapped_column(Integer, default=0)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_to: Mapped[str] = mapped_column(String(255), default="")
+
+    provider: Mapped[Provider] = relationship()
+
+
+class InboundEmail(Base):
+    """A payer email read from the team inbox, with what the app thinks it means. A person confirms every change."""
+    __tablename__ = "inbound_emails"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[str] = mapped_column(String(255), unique=True)
+    from_addr: Mapped[str] = mapped_column(String(255), default="")
+    subject: Mapped[str] = mapped_column(String(500), default="")
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    body: Mapped[str] = mapped_column(Text, default="")
+    provider_id: Mapped[int | None] = mapped_column(ForeignKey("providers.id", ondelete="SET NULL"), nullable=True, index=True)
+    enrollment_id: Mapped[int | None] = mapped_column(ForeignKey("enrollments.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), default="other")  # approval | rejection | info_request | received | other
+    extracted: Mapped[str] = mapped_column(Text, default="{}")  # JSON: reference, payer_provider_id, effective_date, reason
+    confidence: Mapped[str] = mapped_column(String(10), default="low")  # high | medium | low (how sure the match is)
+    match_note: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(12), default="new")  # new | applied | dismissed
+    decided_by: Mapped[str] = mapped_column(String(255), default="")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    provider: Mapped[Provider | None] = relationship()
+    enrollment: Mapped["Enrollment | None"] = relationship()
+
+
+class ExtensionToken(Base):
+    """Key that lets the Chrome extension read fill-in data for one team member. Only the hash is stored."""
+    __tablename__ = "extension_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    user: Mapped[User] = relationship()
+
+
+class Education(Base):
+    """School, internship, residency or fellowship."""
+    __tablename__ = "education"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(30), default="Medical school")  # see records.EDUCATION_KINDS
+    institution: Mapped[str] = mapped_column(String(255), default="")
+    program: Mapped[str] = mapped_column(String(255), default="")  # degree or specialty of the program
+    city: Mapped[str] = mapped_column(String(120), default="")
+    state: Mapped[str] = mapped_column(String(40), default="")  # US state or country
+    start: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end: Mapped[date | None] = mapped_column(Date, nullable=True)
+    completed: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProviderContact(Base):
+    """Professional reference, practice contact or the person who handles credentialing for the provider."""
+    __tablename__ = "provider_contacts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="reference")  # reference | practice | credentialing
+    name: Mapped[str] = mapped_column(String(255), default="")
+    title: Mapped[str] = mapped_column(String(255), default="")
+    organization: Mapped[str] = mapped_column(String(255), default="")
+    phone: Mapped[str] = mapped_column(String(64), default="")
+    fax: Mapped[str] = mapped_column(String(64), default="")
+    email: Mapped[str] = mapped_column(String(255), default="")
+    address: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ProviderAssignment(Base):
+    """Which providers a team member may work on when access is set to "Assigned providers only"."""
+    __tablename__ = "provider_assignments"
+    __table_args__ = (UniqueConstraint("user_id", "provider_id", name="uq_assignment"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider_id: Mapped[int] = mapped_column(ForeignKey("providers.id", ondelete="CASCADE"), index=True)
+    assigned_by: Mapped[str] = mapped_column(String(255), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class ExtSession(Base):
+    """A short sign-in for the Chrome extension. Only the hash of the token is kept."""
+    __tablename__ = "ext_sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ip: Mapped[str] = mapped_column(String(64), default="")
+    agent: Mapped[str] = mapped_column(String(255), default="")
+
+    user: Mapped[User] = relationship()
+
+
+class Portal(Base):
+    """A website the extension may help with. Real portals stay off until terms and the adapter are checked."""
+    __tablename__ = "portals"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(255))
+    domain: Mapped[str] = mapped_column(String(255), default="")  # verified host, e.g. portal.example.com; blank = not set
+    adapter: Mapped[str] = mapped_column(String(40), default="generic")  # adapter id in the extension
+    adapter_version: Mapped[str] = mapped_column(String(20), default="")
+    automation: Mapped[str] = mapped_column(String(20), default="not_reviewed")  # not_reviewed | allowed | restricted | prohibited
+    supported_fields: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of profile field keys
+    attach_allowed: Mapped[bool] = mapped_column(Boolean, default=False)  # document attach (stays off by default)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_mock: Mapped[bool] = mapped_column(Boolean, default=False)  # synthetic test pages
+    test_status: Mapped[str] = mapped_column(String(20), default="untested")  # untested | passing | failing
+    last_tested_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class FieldMapping(Base):
+    """A person said: on this portal page, this form field holds this profile field. Never stores provider values."""
+    __tablename__ = "field_mappings"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    portal_id: Mapped[int] = mapped_column(ForeignKey("portals.id", ondelete="CASCADE"), index=True)
+    page: Mapped[str] = mapped_column(String(255), default="")  # page path, e.g. /enroll/step-2
+    field_id: Mapped[str] = mapped_column(String(255))  # the field's name or id on the page
+    field_label: Mapped[str] = mapped_column(String(500), default="")  # label when it was mapped; a change marks it for review
+    profile_field: Mapped[str] = mapped_column(String(60))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(20), default="proposed")  # proposed | approved | disabled | needs_review
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    approved_by: Mapped[str] = mapped_column(String(255), default="")
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    portal: Mapped[Portal] = relationship()

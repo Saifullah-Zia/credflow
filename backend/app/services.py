@@ -16,6 +16,11 @@ DEFAULT_SETTINGS = {
     "company_name": "[YOUR COMPANY]",
     "default_tin": "",
     "default_address": "",
+    "inbox_enabled": "false",
+    "provider_access": "all",  # all | assigned (see access.py)
+    "ext_session_hours": "8",  # Chrome extension sign-in lasts at most this long
+    "ext_idle_minutes": "30",  # and ends after this many minutes without use
+    "ext_tin_roles": "admin,manager,specialist",  # who may reveal the Tax ID in the extension (after confirming)
 }
 
 
@@ -76,12 +81,21 @@ def parse_date(s: str | None) -> date | None:
 
 
 # ---------- shapes ----------
+def _doc_warnings(d: Document) -> list[str]:
+    try:
+        w = json.loads(d.extracted_json or "{}").get("name_warning")
+    except ValueError:
+        w = ""
+    return [w] if w else []
+
+
 def doc_out(d: Document) -> dict:
     return {
         "id": d.id, "provider_id": d.provider_id, "doc_type": d.doc_type, "filename": d.filename, "has_file": bool(d.stored_name),
         "number": d.number, "expires_on": iso(d.expires_on), "days_left": days_left(d.expires_on),
         "extracted_by": d.extracted_by, "extracted": json.loads(d.extracted_json) if d.extracted_json else None,
         "renewal_requested": d.renewal_requested, "uploaded_at": iso(d.uploaded_at), "issuer": d.issuer, "details": d.details,
+        "replaces_id": d.replaces_id, "warnings": _doc_warnings(d),
     }
 
 
@@ -98,7 +112,7 @@ def enr_out(e: Enrollment) -> dict:
     return {
         "id": e.id, "provider_id": e.provider_id, "payer": e.payer, "payer_name": enr_name(e), "stage": e.stage,
         "state": e.state, "href": enr_href(e),
-        "stage_name": STAGES[e.stage], "payer_status": e.payer_status, "submission_ref": e.submission_ref, "caqh_authorized": e.caqh_status == "authorized", "caqh_status": e.caqh_status, "submitted_on": iso(e.submitted_on), "recred_due": iso(e.recred_due), "recred_days": days_left(e.recred_due),
+        "stage_name": STAGES[e.stage], "payer_status": e.payer_status, "submission_ref": e.submission_ref, "signature_sent_on": iso(e.signature_sent_on), "signature_received_on": iso(e.signature_received_on), "caqh_authorized": e.caqh_status == "authorized", "caqh_status": e.caqh_status, "submitted_on": iso(e.submitted_on), "recred_due": iso(e.recred_due), "recred_days": days_left(e.recred_due),
         "days": days_pending(e), "last_checked": iso(e.last_checked), "payer_provider_id": e.payer_provider_id,
         "effective_on": iso(e.effective_on), "denied": e.denied,
         "retry_on": iso(e.retry_on), "retry_days": days_left(e.retry_on),
@@ -130,6 +144,13 @@ def provider_summary(p: Provider) -> dict:
 def application_form(db: Session, p: Provider, state: str = "") -> list[dict]:
     """The fields AI pre-fills into a payer application, with where each came from."""
     lic, dea, coi = doc_of(p, "State medical license"), doc_of(p, "DEA certificate"), doc_of(p, "Malpractice COI")
+    want = (state or p.state or "").upper()
+    states = [x for x in p.licenses if x.kind == "State license" and x.status != "inactive"]
+    lrow = next((x for x in states if x.state == want), None) or next((x for x in states if x.is_primary), None)
+    others = [f"{x.state} {x.number}" + (f" (exp {x.expires_on})" if x.expires_on else "") for x in states if x is not lrow]
+    lic_src = ""
+    if lrow:
+        lic_src = ("Verified: " + lrow.verify_note[:60]) if lrow.verified_at else "License record, not verified yet"
     g = p.group
     tin = p.tin or (g.tin if g else "") or get_setting(db, "default_tin")
     tin_src = "Provider" if p.tin else "Group" if g and g.tin else "Practice settings"
@@ -151,8 +172,11 @@ def application_form(db: Session, p: Provider, state: str = "") -> list[dict]:
         {"label": "Group taxonomy", "value": g.taxonomy if g else "Not applicable", "source": gsrc},
         {"label": "Practice state", "value": p.state, "source": "Master profile"},
         *([{"label": "Enrolling in state", "value": state, "source": "This enrollment"}] if state and state != p.state else []),
-        {"label": "License #", "value": lic.number if lic else "", "source": src(lic)},
-        {"label": "License expiry", "value": iso(lic.expires_on) if lic and lic.expires_on else "", "source": src(lic)},
+        *([{"label": f"License # ({lrow.state})", "value": lrow.number, "source": lic_src},
+           {"label": "License expiry", "value": iso(lrow.expires_on) or "", "source": lic_src}] if lrow else
+          [{"label": "License #", "value": lic.number if lic else "", "source": src(lic)},
+           {"label": "License expiry", "value": iso(lic.expires_on) if lic and lic.expires_on else "", "source": src(lic)}]),
+        *([{"label": "Other state licenses", "value": "; ".join(others), "source": "License records"}] if others else []),
         {"label": "DEA #", "value": dea.number if dea else "", "source": src(dea)},
         {"label": "Malpractice policy", "value": coi.number if coi else "", "source": src(coi)},
         {"label": "Malpractice expiry", "value": iso(coi.expires_on) if coi and coi.expires_on else "", "source": src(coi)},

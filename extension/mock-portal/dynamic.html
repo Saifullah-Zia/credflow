@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Locations and DEA · Test Payer Portal</title><link rel="stylesheet" href="./style.css"></head>
+<body><header><b>Test Payer Portal</b> · Locations and registrations</header>
+<main>
+<form action="#" onsubmit="event.preventDefault()">
+  <h2>Controlled substances</h2>
+  <div class="grid">
+    <label>Do you hold a DEA registration?
+      <select id="has_dea" name="has_dea"><option value="">Select</option><option value="Y">Yes</option><option value="N">No</option></select></label>
+  </div>
+  <div id="dea_box"></div>
+
+  <h2>Service locations</h2>
+  <div id="locations"></div>
+  <p><button type="button" id="add_loc">Add a location</button></p>
+</form>
+</main>
+<script>
+  // Fields appear after a choice or a click, the way many portals build their forms.
+  var n = 0;
+  document.getElementById("has_dea").addEventListener("change", function (e) {
+    var box = document.getElementById("dea_box");
+    box.innerHTML = "";
+    if (e.target.value !== "Y") return;
+    box.innerHTML = '<div class="grid" style="margin-top:8px"><label>DEA Number <input name="dea_no" id="dea_no"></label>' +
+      '<label>DEA Expiration Date <input name="dea_exp" id="dea_exp" placeholder="MM/DD/YYYY"></label></div>';
+  });
+  document.getElementById("add_loc").addEventListener("click", function () {
+    n++;
+    var d = document.createElement("fieldset");
+    d.innerHTML = '<legend>Location ' + n + '</legend><div class="grid">' +
+      '<label>Office name <input name="loc' + n + '_name"></label>' +
+      '<label>Street <input name="loc' + n + '_street"></label>' +
+      '<label>City <input name="loc' + n + '_city"></label>' +
+      '<label>ZIP code <input name="loc' + n + '_zip"></label></div>';
+    document.getElementById("locations").appendChild(d);
+  });
+</script>
+</body></html>

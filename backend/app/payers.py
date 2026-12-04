@@ -5,23 +5,31 @@ review them once before go-live, because rules differ by state and plan.
 """
 
 # The index of each payer is stored on every enrollment: only ever APPEND to this list, never reorder.
-PAYERS = ["Medicare Individual", "Medicaid (provider's state)", "UnitedHealthcare", "Aetna", "Cigna", "BCBS (state Blue plan)", "Humana",
+PAYERS = ["Medicare Individual", "Medicaid (provider's state)", "UnitedHealthcare", "Aetna", "Cigna (Evernorth)", "BCBS (state Blue plan)", "Humana (ChoiceCare)",
           "Molina", "Ambetter", "TRICARE",
           # 10+ added for the DC / Maryland market
           "Medicare Group (reassignment)", "Railroad Medicare Individual", "Railroad Medicare Group",
           "MD Medicaid Individual", "MD Medicaid Group", "DC Medicaid Individual", "DC Medicaid Group",
           "Aetna Better Health of MD", "Priority Partners (Johns Hopkins)", "CareFirst BCBS", "Wellpoint MD (Amerigroup)",
-          "MedStar Family Choice", "Maryland Physicians Care", "MultiPlan (Claritev)", "VA Community Care Network"]
+          "MedStar Family Choice", "Maryland Physicians Care", "MultiPlan (Claritev)", "VA Community Care Network",
+          # 25+ added for the Virginia market and behavioral health
+          "HealthSpring (Cigna Medicare)", "Optum Behavioral Health (Provider Express)", "Aetna Better Health of Virginia",
+          "Anthem HealthKeepers Plus (VA Medicaid)", "UnitedHealthcare Community Plan", "Anthem BCBS Virginia (commercial)",
+          "Carelon Behavioral Health", "Humana Healthy Horizons in Virginia", "Sentara Health Plans (Optima Health)",
+          "AmeriHealth Caritas DC"]
 
 # Which payers to suggest (pre-tick) for a provider. all: every state; states: only these states; not_in: every state except these;
 # group: only when the provider bills under a group. Each provider can still add or remove any payer.
 PAYER_INFO = [
     {"all": True}, {"all": True, "not_in": ["MD", "DC"]}, {"all": True}, {"all": True}, {"all": True},
-    {"all": True, "not_in": ["MD", "DC"]}, {"all": True}, {}, {}, {"all": True},
-    {"all": True, "group": True}, {"states": ["MD", "DC"]}, {"states": ["MD", "DC"], "group": True},
+    {"all": True, "not_in": ["MD", "DC", "VA"]}, {"all": True}, {}, {}, {"all": True},
+    {"all": True, "group": True}, {"states": ["MD", "DC", "VA"]}, {"states": ["MD", "DC", "VA"], "group": True},
     {"states": ["MD"]}, {"states": ["MD"], "group": True}, {"states": ["DC"]}, {"states": ["DC"], "group": True},
-    {"states": ["MD"]}, {"states": ["MD"]}, {"states": ["MD", "DC"]}, {"states": ["MD"]},
-    {"states": ["MD", "DC"]}, {"states": ["MD"]}, {"states": ["MD", "DC"]}, {"states": ["MD", "DC"]},
+    {"states": ["MD"]}, {"states": ["MD"]}, {"states": ["MD", "DC", "VA"]}, {"states": ["MD"]},
+    {"states": ["MD", "DC"]}, {"states": ["MD"]}, {"states": ["MD", "DC", "VA"]}, {"states": ["MD", "DC", "VA"]},
+    # 25+ (Virginia market and behavioral health). {} = never pre-ticked: add per provider.
+    {}, {}, {"states": ["VA"]}, {"states": ["VA"]}, {"states": ["VA", "MD", "DC"]}, {"states": ["VA"]},
+    {}, {"states": ["VA"]}, {"states": ["VA"]}, {"states": ["DC"]},
 ]
 
 
@@ -87,7 +95,7 @@ MEDICAID_STATES = {
 
 # Years between re-credentialing / revalidation after approval (Medicare revalidates every 5 years;
 # commercial payers commonly every 3). Confirm per payer contract.
-RECRED_YEARS = [5, 5, 3, 3, 3, 3, 3, 3, 3, 3,  5, 5, 5, 5, 5, 5, 5, 3, 3, 3, 3, 3, 3, 3, 3]
+RECRED_YEARS = [5, 5, 3, 3, 3, 3, 3, 3, 3, 3,  5, 5, 5, 5, 5, 5, 5, 3, 3, 3, 3, 3, 3, 3, 3,  3, 3, 3, 3, 3, 3, 3, 3, 3, 3]
 
 # State-specific notes shown on the enrollment page and in the checklist. Sources: payer/state sites and
 # industry guides: confirm with the payer before relying on them. Keys: payer index, or "cds".
@@ -262,6 +270,42 @@ PLAYBOOKS += [
     {"type": "Government", "channel": "VA CCN: regional administrator", "portal": "Region 1 (MD, DC, VA): Optum: vacommunitycare.com, 888-901-7407", "verified": False,
      "prereq": ["Not automatic: sign up with the regional administrator", "Active license, NPI, no exclusions"], "forms": ["Optum CCN provider application", "Agreement"], "docs": ["License", "Malpractice COI", "W-9"],
      "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "Per Optum", "followup_days": 21},
+]
+# Playbooks for payers 25+ (Virginia market and behavioral health). Starting templates, not verified:
+# confirm each with the plan's provider relations team before relying on it, then mark it verified in Payer playbooks.
+_VA_MEDICAID_PREREQ = "Virginia Medicaid (DMAS) enrollment first: the plan needs the provider's Medicaid ID"
+PLAYBOOKS += [
+    {"type": "Commercial", "channel": "HealthSpring (Medicare Advantage): join the network", "portal": "HealthSpring provider website: Join our network", "verified": False,
+     "prereq": ["Active Medicare enrollment (PTAN)", "CAQH complete, attested and HealthSpring authorized"], "forms": ["Network participation request", "Contract"],
+     "docs": ["Everything in CAQH"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies by market", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Optum Behavioral Health: Provider Express", "portal": "providerexpress.com: Join our network", "verified": False,
+     "prereq": ["Behavioral health providers", "CAQH complete, attested and Optum authorized"], "forms": ["Network participation request on Provider Express", "Contract"],
+     "docs": ["Everything in CAQH"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies; the network may be closed for some areas or specialties", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Aetna Better Health of Virginia (Medicaid MCO)", "portal": "aetnabetterhealth.com/virginia: Providers, Join our network", "verified": False,
+     "prereq": [_VA_MEDICAID_PREREQ, "CAQH complete and attested"], "forms": ["Join request", "Contract"], "docs": ["Everything in CAQH"],
+     "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Anthem HealthKeepers Plus (Medicaid MCO)", "portal": "Anthem provider site: Join our network; requests in Availity Essentials", "verified": False,
+     "prereq": [_VA_MEDICAID_PREREQ, "CAQH complete and Anthem authorized", "Availity Essentials account for the practice"], "forms": ["Provider enrollment request in Availity", "Contract"],
+     "docs": ["Everything in CAQH"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "UnitedHealthcare Community Plan (Medicaid): Onboard Pro", "portal": "UnitedHealthcare Provider Portal → Onboard Pro (One Healthcare ID)", "verified": False,
+     "prereq": ["State Medicaid ID first (VA, MD or DC)", "CAQH complete, attested and UHC authorized"], "forms": ["Onboard Pro request for the Community Plan", "Contract"],
+     "docs": ["Everything in CAQH"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies; status visible in Onboard Pro", "followup": "Every 14 days", "recred": "About every 3 years", "followup_days": 14},
+    {"type": "Commercial", "channel": "Anthem BCBS Virginia: Availity enrollment", "portal": "Availity Essentials → Payer Spaces → Anthem → Provider enrollment", "verified": False,
+     "prereq": ["CAQH complete and Anthem authorized", "Availity Essentials account for the practice"], "forms": ["Provider enrollment request in Availity", "Contract (for a new group)"],
+     "docs": ["Everything in CAQH", "W-9"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Carelon Behavioral Health: join the network", "portal": "Carelon Behavioral Health provider site: Join our network", "verified": False,
+     "prereq": ["Behavioral health providers", "CAQH complete, attested and Carelon authorized", "Which health plans Carelon manages in the state"],
+     "forms": ["Network participation request", "Contract"], "docs": ["Everything in CAQH"],
+     "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies by plan and area", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Humana Healthy Horizons in Virginia (Medicaid MCO)", "portal": "Humana provider site → Join our network; status in Availity Essentials", "verified": False,
+     "prereq": [_VA_MEDICAID_PREREQ, "CAQH complete and Humana authorized"], "forms": ["Contract request", "Contract"], "docs": ["Everything in CAQH"],
+     "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "Sentara Health Plans: join the network", "portal": "sentarahealthplans.com → Providers → Join our network (formerly Optima Health)", "verified": False,
+     "prereq": ["CAQH complete, attested and Sentara authorized", "For the Medicaid plan: Virginia Medicaid ID first"], "forms": ["Participation request", "Contract"],
+     "docs": ["Everything in CAQH"], "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
+    {"type": "Commercial", "channel": "AmeriHealth Caritas DC (Medicaid MCO)", "portal": "AmeriHealth Caritas DC provider site: Join our network", "verified": False,
+     "prereq": ["DC Medicaid ID first", "CAQH complete and AmeriHealth Caritas DC authorized"], "forms": ["Participation request", "Contract"], "docs": ["Everything in CAQH"],
+     "steps": _SIMPLE_COMMERCIAL_STEPS, "timeline": "Varies", "followup": "Every 21 days", "recred": "About every 3 years", "followup_days": 21},
 ]
 assert len(PLAYBOOKS) == len(PAYERS) == len(RECRED_YEARS) == len(PAYER_INFO)
 

@@ -5,6 +5,8 @@ export type User = { id: number; email: string; name: string; role: string; mfa_
 export type Playbook = {
   type: string; channel: string; portal: string; verified: boolean; prereq: string[]; forms: string[]; docs: string[];
   steps: string[]; timeline: string; followup: string; recred: string; followup_days: number;
+  contacts?: string; special?: string; specialty_notes?: string; verified_on?: string | null; verified_by?: string; source?: string; stale?: boolean;
+  edited?: boolean; updated_by?: string; updated_at?: string | null;
 };
 export type Meta = {
   payers: string[]; payer_info: { all?: boolean; not_in?: string[]; states?: string[]; group?: boolean }[]; stages: string[]; stage_order: number[]; payer_status: Record<string, string>; playbooks: Playbook[]; step_owners: string[]; medicaid_states: Record<string, [string, string]>;
@@ -13,6 +15,7 @@ export type Meta = {
   email_live: boolean; email_from: string; payer_emails: string[];
   disclosure_questions: [string, string][]; cds_states: string[];
   apply_steps: Record<string, string[]>; payer_links: Record<string, { label: string; url: string }[]>;
+  roles: Record<string, string>; provider_access: "all" | "assigned"; restricted: boolean;
 };
 
 export type Ctx = {

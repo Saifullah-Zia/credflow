@@ -64,7 +64,8 @@ export default function EnrollmentPage() {
             {e.payer_status && (e.stage === 3 || e.stage === 4) && <> <span className={"chip " + (e.payer_status === "info_requested" ? "red" : "blue")}>{meta.payer_status[e.payer_status]}</span></>}
             {e.submission_ref && <> · Reference <b>{e.submission_ref}</b></>}
             {e.payer_provider_id && <> · Payer provider ID <b>{e.payer_provider_id}</b></>}{e.effective_on && <> · Effective {fmtDate(e.effective_on)}</>}{e.recred_due && e.stage === 5 && <> · Re-credentialing due {fmtDate(e.recred_due)} <ExpChip days={e.recred_days} /></>}
-            {e.submitted_on && e.stage < 5 && <> · Submitted {fmtDate(e.submitted_on)} (day {e.days})</>}</p>
+            {e.submitted_on && e.stage < 5 && <> · Submitted {fmtDate(e.submitted_on)} (day {e.days})</>}
+            {e.signature_sent_on && <> · Signature sent {fmtDate(e.signature_sent_on)}</>}{e.signature_received_on && <> · Signed {fmtDate(e.signature_received_on)}</>}</p>
         </div>
         <div className="btns noprint">
           <Link className="btn" href="/enrollments">← Board</Link>
@@ -78,7 +79,8 @@ export default function EnrollmentPage() {
         <div className="head"><h3>Playbook: {pb.channel}</h3><div className="btns"><TypeChip type={pb.type} /><Link className="btn sm" href={"/playbooks/" + j}>Open playbook</Link></div></div>
         <div className="pad" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div className="small muted">{pb.portal}{e.medicaid_state && <> · <b>{e.enroll_state}: {e.medicaid_state[1]}</b></>}</div>
-          {e.state_note && <div className="email small"><b>{e.enroll_state} note:</b> {e.state_note}</div>}
+          {e.state_note && <div className="email small"><b>{e.state_note.state} note:</b> {e.state_note.text}{" "}
+            {e.state_note.verified ? <span className={"chip " + (e.state_note.stale ? "amber" : "green")}>{e.state_note.stale ? "Checked over a year ago" : "Checked " + fmtDate(e.state_note.verified_on)}</span> : <span className="chip gray">Not checked with the payer</span>}</div>}
           {e.stage === 5 && (
             <div className="btns small">
               <span>Re-credentialing / revalidation due (every {e.recred_years} years):</span>
@@ -130,6 +132,7 @@ export default function EnrollmentPage() {
               </div>
             </section>
           )}
+          <PayerEmails eid={e.id} />
           <section className="card noprint">
             <div className="head"><h3>History</h3></div>
             <div className="list">
@@ -237,5 +240,25 @@ export default function EnrollmentPage() {
         </aside>
       </div>
     </>
+  );
+}
+
+function PayerEmails({ eid }: { eid: number }) {
+  const { data } = useApi<any[]>(`/enrollment-emails/${eid}`);
+  if (!data?.length) return null;
+  return (
+    <section className="card noprint">
+      <div className="head"><h3>Payer emails</h3><Link className="btn sm" href="/inbox">Open inbox</Link></div>
+      <div className="list">
+        {data.map((m: any) => (
+          <div className="item" key={m.id} style={{ alignItems: "flex-start" }}>
+            <span className="small muted" style={{ width: 110 }}>{fmtDateTime(m.received_at)}</span>
+            <div className="grow"><b>{m.subject || "No subject"}</b> <span className="small muted">{m.from} · {m.kind_label}</span>
+              {m.match_note && <div className="small muted">{m.match_note}</div>}</div>
+            <span className={"chip " + (m.status === "applied" ? "green" : m.status === "dismissed" ? "gray" : "amber")}>{m.status === "applied" ? "Applied" : m.status === "dismissed" ? "Dismissed" : "To review"}</span>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

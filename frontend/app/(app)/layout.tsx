@@ -9,7 +9,7 @@ import { AccountGate } from "@/components/gate";
 
 const NAV: [string, string][] = [
   ["dashboard", "Dashboard"], ["tasks", "My tasks"], ["providers", "Providers"], ["groups", "Groups & practices"], ["enrollments", "Payer enrollments"], ["playbooks", "Payer playbooks"],
-  ["documents", "Document vault"], ["expirables", "Expirables"], ["followups", "Follow-ups"], ["costs", "AI cost & usage"],
+  ["documents", "Document vault"], ["expirables", "Expirables"], ["followups", "Follow-ups"], ["inbox", "Inbox"], ["portals", "Portals & autofill"], ["assistant", "Assistant"], ["costs", "AI cost & usage"],
   ["settings", "Settings & security"],
 ];
 

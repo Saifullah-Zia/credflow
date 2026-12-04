@@ -1,0 +1,17 @@
+body { font: 14px/1.45 system-ui, sans-serif; margin: 0; background: #f5f6f8; color: #1f2937; }
+header { background: #334155; color: #fff; padding: 10px 20px; }
+header b { font-size: 16px; }
+main { max-width: 860px; margin: 18px auto; background: #fff; border: 1px solid #d8dde5; border-radius: 6px; padding: 18px 22px; }
+h2 { font-size: 15px; margin: 22px 0 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+table.form td { padding: 4px 8px 4px 0; vertical-align: middle; }
+table.form td:first-child { width: 220px; color: #374151; }
+input, select, textarea { font: inherit; padding: 4px 6px; border: 1px solid #9ca3af; border-radius: 3px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+.grid label { display: flex; flex-direction: column; gap: 2px; }
+.steps { display: flex; gap: 8px; margin-bottom: 12px; padding: 0; list-style: none; }
+.steps li { padding: 4px 10px; border-radius: 12px; background: #e5e7eb; }
+.steps li[aria-current="step"] { background: #2563eb; color: #fff; }
+.note { background: #fef9c3; padding: 8px 10px; border-radius: 4px; font-size: 13px; }
+.error { color: #b91c1c; font-size: 12px; }
+button { font: inherit; padding: 5px 12px; }
+.banner { background: #fee2e2; padding: 8px 10px; border-radius: 4px; }

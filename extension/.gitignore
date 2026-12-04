@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-dev/
+dist-test/
+dist-mock/
+test-results/
+playwright-report/
+.env.production
+*.zip
+*.pem
+*.crx
+dist-office/

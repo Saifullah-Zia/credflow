@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Practitioner Application · Test Payer Portal</title><link rel="stylesheet" href="./style.css"></head>
+<body><header><b>Test Payer Portal</b> · Practitioner application</header>
+<main>
+<form id="app" action="#" autocomplete="off">
+  <h2>Practitioner information</h2>
+  <table class="form">
+    <tr><td>First Name *</td><td><input name="fname" id="fname" required></td></tr>
+    <tr><td>Middle Initial</td><td><input name="mi" id="mi" maxlength="1" size="2"></td></tr>
+    <tr><td>Last Name *</td><td><input name="lname" id="lname" required></td></tr>
+    <tr><td>Degree</td><td>
+      <label><input type="radio" name="degree" value="MD"> MD</label>
+      <label><input type="radio" name="degree" value="DO"> DO</label>
+      <label><input type="radio" name="degree" value="NP"> NP</label>
+    </td></tr>
+    <tr><td>Provider identifier</td><td><input name="prov_ident_7" id="prov_ident_7" maxlength="10"></td></tr>
+    <tr><td>Primary Specialty</td><td><input name="spec" id="spec"></td></tr>
+    <tr><td>Email Address</td><td><input name="contact_email" id="contact_email" type="email" value="frontdesk@example.test"></td></tr>
+    <tr><td>Social Security Number</td><td><input name="ssn" id="ssn"></td></tr>
+    <tr><td>Date of Birth</td><td><input name="dob" id="dob" placeholder="MM/DD/YYYY"></td></tr>
+    <tr><td>Portal password</td><td><input name="pw" id="pw" type="password"></td></tr>
+  </table>
+
+  <h2>State license</h2>
+  <table class="form">
+    <tr><td>Number</td><td><input name="lic_no" id="lic_no"></td></tr>
+    <tr><td>State</td><td><select name="lic_state" id="lic_state">
+      <option value="">-- Select --</option><option value="VA">Virginia</option><option value="MD">Maryland</option><option value="DC">District of Columbia</option></select></td></tr>
+    <tr><td>Expiration Date</td><td><input name="lic_exp" id="lic_exp" placeholder="MM/DD/YYYY"></td></tr>
+  </table>
+
+  <h2>Practice location</h2>
+  <table class="form">
+    <tr><td>Practice Name</td><td><input name="loc_name" id="loc_name"></td></tr>
+    <tr><td>Street Address</td><td><input name="loc_street" id="loc_street"></td></tr>
+    <tr><td>City</td><td><input name="loc_city" id="loc_city"></td></tr>
+    <tr><td>State</td><td><select name="loc_state" id="loc_state">
+      <option value="">-- Select --</option><option value="Virginia">Virginia</option><option value="Maryland">Maryland</option></select></td></tr>
+    <tr><td>Zip</td><td><input name="loc_zip5" id="loc_zip5" maxlength="5" size="5"> - <input name="loc_zip4" id="loc_zip4" maxlength="4" size="4" aria-label="Zip plus 4"></td></tr>
+    <tr><td>Office Phone</td><td>
+      <input name="ph_a" id="ph_a" maxlength="3" size="3"> <input name="ph_b" id="ph_b" maxlength="3" size="3" aria-label="Office Phone prefix">
+      <input name="ph_c" id="ph_c" maxlength="4" size="4" aria-label="Office Phone line"></td></tr>
+  </table>
+
+  <h2>Bank details for payments</h2>
+  <table class="form">
+    <tr><td>Routing Number</td><td><input name="routing" id="routing"></td></tr>
+    <tr><td>Account Number</td><td><input name="acct" id="acct"></td></tr>
+  </table>
+
+  <h2>Other</h2>
+  <table class="form">
+    <tr><td>Languages spoken</td><td><input name="langs" id="langs"></td></tr>
+    <tr><td>Accepting new patients</td><td><input type="checkbox" name="accepting" id="accepting"></td></tr>
+  </table>
+  <p><button type="submit">Save application</button> <span id="saved"></span></p>
+</form>
+</main>
+<script>
+  // Test page: nothing leaves the browser.
+  document.getElementById("app").addEventListener("submit", function (e) { e.preventDefault(); document.getElementById("saved").textContent = "Saved on this test page only."; });
+</script>
+</body></html>

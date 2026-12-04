@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -16,6 +18,22 @@ class Base(DeclarativeBase):
     pass
 
 
+@contextmanager
+def startup_lock():
+    """PostgreSQL advisory lock around first-start work, so parallel instances do it one at a time."""
+    if _is_sqlite:
+        yield
+        return
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(424242)"))
+        try:
+            yield
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(424242)"))
+            conn.commit()
+
+
 def get_db():
     db = SessionLocal()
     try:
@@ -32,18 +50,24 @@ NEW_COLUMNS = {
         "disclosures": "TEXT",
         "license_verified": "TEXT",
         "archived_at": "TIMESTAMP WITH TIME ZONE",
+        "suffix": "VARCHAR(40) DEFAULT '' NOT NULL",
+        "fax": "VARCHAR(64) DEFAULT '' NOT NULL",
     },
+    "licenses": {"issuer": "VARCHAR(255) DEFAULT '' NOT NULL", "specialty": "VARCHAR(255) DEFAULT '' NOT NULL"},
+    "locations": {"fax": "VARCHAR(64) DEFAULT '' NOT NULL"},
     "users": {"failed_logins": "INTEGER DEFAULT 0 NOT NULL", "locked_until": "TIMESTAMP WITH TIME ZONE",
               "must_change_password": "BOOLEAN DEFAULT FALSE NOT NULL"},
     "followups": {"last_error": "TEXT DEFAULT '' NOT NULL", "sent_to": "VARCHAR(500) DEFAULT '' NOT NULL"},
     "enrollments": {"retry_on": "DATE", "state": "VARCHAR(2) DEFAULT '' NOT NULL", "caqh_status": "VARCHAR(20) DEFAULT 'not_authorized' NOT NULL", 
         "recred_due": "DATE", "payer_status": "VARCHAR(20) DEFAULT '' NOT NULL", "submission_ref": "VARCHAR(120) DEFAULT '' NOT NULL",
+        "signature_sent_on": "DATE", "signature_received_on": "DATE", "location_id": "INTEGER",
     },
     "documents": {
         "archived_at": "TIMESTAMP WITH TIME ZONE",
         "archived_by": "VARCHAR(255) DEFAULT '' NOT NULL",
         "issuer": "VARCHAR(255) DEFAULT '' NOT NULL",
         "details": "VARCHAR(500) DEFAULT '' NOT NULL",
+        "replaces_id": "INTEGER", "sha256": "VARCHAR(64) DEFAULT '' NOT NULL",
     },
 }
 

@@ -10,13 +10,15 @@ import { useApp, useCrumbs } from "@/lib/app-context";
 import { useProviderEmail } from "@/components/email";
 import { PayerPicker } from "@/components/payerpicker";
 import { CaqhStatus } from "@/components/caqh";
+import { EducationTab, LicensesTab } from "@/components/records";
+import { ProviderLinks } from "@/components/links";
 import { ErrorBox, ExpChip, fmtDate, fmtDateTime, Kv, Loading, StageChip, TypeChip } from "@/lib/ui";
 
-const TABS: [string, string][] = [["profile", "Master profile"], ["checklist", "Checklist"], ["documents", "Documents"], ["history", "Work history"], ["disclosures", "Disclosures"],
+const TABS: [string, string][] = [["profile", "Master profile"], ["checklist", "Checklist"], ["documents", "Documents"], ["licenses", "Licenses & locations"], ["education", "Education & contacts"], ["history", "Work history"], ["disclosures", "Disclosures"],
   ["caqh", "CAQH"], ["enrollments", "Enrollments"], ["activity", "Activity"]];
 const EDIT_FIELDS: [string, string, string?][] = [
-  ["name", "Full legal name"], ["specialty", "Specialty"], ["npi", "Provider NPI (individual, 10 digits)"], ["state", "Practice state (2 letters)"],
-  ["email", "Email", "email"], ["phone", "Phone"], ["ssn", "SSN (leave blank to keep)"], ["dob", "Date of birth (leave blank to keep)"],
+  ["name", "Full legal name"], ["suffix", "Professional suffix (MD, DO, NP)"], ["specialty", "Specialty"], ["npi", "Provider NPI (individual, 10 digits)"], ["state", "Practice state (2 letters)"],
+  ["email", "Email", "email"], ["phone", "Phone"], ["fax", "Fax"], ["ssn", "SSN (leave blank to keep)"], ["dob", "Date of birth (leave blank to keep)"],
   ["caqh_id", "CAQH ID"], ["tin", "Tax ID (leave blank to use the group's)"], ["practice_address", "Practice address (blank: group's)"],
 ];
 
@@ -111,6 +113,7 @@ export default function ProviderPage() {
         <div className="pad">
           <div className="kv">
             <Kv k="Full legal name" v={p.name} />
+            <Kv k="Professional suffix" v={p.suffix} />
             <Kv k="Specialty" v={p.specialty} />
             <Kv k="Provider NPI (individual)" v={p.npi} src={!p.npi_check ? "Not checked in NPPES" : { ok: "NPPES verified", warn: "NPPES: review differences", bad: "NPPES: problem" }[p.npi_check.result as "ok"]} miss={!p.npi_check || p.npi_check.result === "bad"} />
             <div><span>Group / practice</span><b>{p.group ? <Link href="/groups">{p.group.name}</Link> : "Solo: no group"}</b></div>
@@ -118,6 +121,7 @@ export default function ProviderPage() {
             <Kv k="Practice state" v={p.state} />
             <Kv k="Email" v={p.email} />
             <Kv k="Phone" v={p.phone} />
+            <Kv k="Fax" v={p.fax} />
             <div><span>SSN</span><b>{revealed ? revealed.ssn || "Not added" : p.ssn_masked || "Not added"}</b> {p.ssn_masked && <button className="btn sm" onClick={reveal}>{revealed ? "Hide" : "Reveal"}</button>}</div>
             <Kv k="Date of birth" v={revealed ? revealed.dob : p.dob_masked} />
             <Kv k="CAQH ID" v={p.caqh_id} />
@@ -156,6 +160,10 @@ export default function ProviderPage() {
     );
   } else if (tab === "checklist") {
     body = <ChecklistTab p={p} reload={reload} go={(k) => { setTab(k); history.replaceState(null, "", "?tab=" + k); }} />;
+  } else if (tab === "licenses") {
+    body = <LicensesTab p={p} reload={reload} />;
+  } else if (tab === "education") {
+    body = <EducationTab p={p} reload={reload} />;
   } else if (tab === "history") {
     body = <WorkHistoryTab p={p} setP={setP} />;
   } else if (tab === "disclosures") {
@@ -188,6 +196,7 @@ export default function ProviderPage() {
             </div>
           </details>
         )}
+        <ProviderLinks p={p} onApplied={reload} missing={meta.doc_types.filter((t) => t !== "Other" && !p.documents.some((d: any) => d.doc_type === t))} />
       </>
     );
   } else if (tab === "caqh") {

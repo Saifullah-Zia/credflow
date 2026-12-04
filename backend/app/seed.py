@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import settings
-from .db import Base, SessionLocal, engine, migrate
+from .db import Base, SessionLocal, engine, migrate, startup_lock
 from .models import Activity, Document, Enrollment, EnrollmentEvent, FollowUp, Provider, User
 from .payers import PAYERS, PLAYBOOKS
 from .security import encrypt_str, hash_password
@@ -58,17 +58,33 @@ def seed_sample(db: Session) -> None:
 
 
 def init_db() -> None:
+    with startup_lock():  # two app instances starting together must not migrate at the same time
+        _init_db()
+
+
+def _init_db() -> None:
     Base.metadata.create_all(engine)
     migrate()
     with SessionLocal() as db:
         if not db.scalar(select(func.count()).select_from(User)):
+            if settings.production and (not settings.admin_password or len(settings.admin_password) < 12
+                                        or settings.admin_email.endswith("@yourcompany.com")):
+                raise RuntimeError("First production start: set ADMIN_EMAIL and a strong one-time ADMIN_PASSWORD (12+ characters). "
+                                   "The admin must change it at first sign-in. Remove ADMIN_PASSWORD afterwards.")
             first = settings.admin_password or secrets.token_urlsafe(12)
             db.add(User(email=settings.admin_email.lower(), name="Admin", role="admin", password_hash=hash_password(first),
                         must_change_password=True))
-            print(f"\n  Created admin login: {settings.admin_email} / {first}\n  You will be asked to choose your own password at first sign-in.\n")
+            if settings.production:
+                print(f"\n  Created super admin {settings.admin_email} with the ADMIN_PASSWORD you set. Change it at first sign-in.\n")
+            else:
+                print(f"\n  Created admin login: {settings.admin_email} / {first}\n  You will be asked to choose your own password at first sign-in.\n")
         if settings.seed_sample_data and not db.scalar(select(func.count()).select_from(Provider)):
             seed_sample(db)
         db.commit()
+        from .records import backfill
+        backfill(db)
+        from .routers.extension import seed_portals
+        seed_portals(db)
 
 
 if __name__ == "__main__":

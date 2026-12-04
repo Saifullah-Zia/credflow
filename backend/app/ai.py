@@ -206,3 +206,39 @@ def draft_followup(db: Session, model_key: str, p: dict, firmer: bool = False, c
     text, model_name = _call(db, model_key, "Follow-up email", FOLLOWUP_SYSTEM,
                              [{"type": "text", "text": f"{facts}\n\n{ask}"}], effort="low")
     return text, model_name
+
+
+# ============ Payer emails ============
+
+EMAIL_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["approval", "rejection", "panel_closed", "info_request", "received", "other"]},
+        "reference": {"type": "string"},
+        "payer_provider_id": {"type": "string"},
+        "effective_date": {"type": "string"},
+        "reason": {"type": "string"},
+        "missing_items": {"type": "string"},
+    },
+    "required": ["kind", "reference", "payer_provider_id", "effective_date", "reason", "missing_items"],
+    "additionalProperties": False,
+}
+
+EMAIL_SYSTEM = """You read one email that an insurance payer sent to a medical credentialing team about a provider's enrollment.
+Say what the email is: approval (enrolled / participating), rejection (application denied), panel_closed (network not taking new providers),
+info_request (the payer needs more documents or information), received (application received or in review) or other.
+Copy values exactly as written; use an empty string when the email does not state them. Never guess.
+- reference: the application, case or tracking number. payer_provider_id: the PTAN, provider ID or Medicaid ID given to the provider.
+- effective_date: YYYY-MM-DD. reason: the payer's stated reason for a rejection or closed panel. missing_items: what the payer asks for."""
+
+
+def read_payer_email(db: Session, model_key: str, subject: str, body: str, found: dict) -> dict:
+    """Better reading of an email that already matched one of our providers. Returns kind and extracted fields."""
+    text, _ = _call(db, model_key, "Payer email reading", EMAIL_SYSTEM,
+                    [{"type": "text", "text": f"Subject: {subject}\n\n{body[:12000]}"}], effort="low", schema=EMAIL_SCHEMA)
+    try:
+        r = json.loads(text)
+    except json.JSONDecodeError:
+        raise AIError("Claude returned an unreadable answer.")
+    ex = {k: r.get(k, "") for k in ("reference", "payer_provider_id", "effective_date", "reason", "missing_items")}
+    return {"kind": r.get("kind", found["kind"]), "extracted": {**found["extracted"], **{k: v for k, v in ex.items() if v}}}

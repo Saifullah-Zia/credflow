@@ -70,6 +70,7 @@ def read_token(token: str, purpose: str = "session") -> int | None:
 # Paths a user may still reach while they must change a temporary password or set up two-factor sign-in.
 OPEN_PATHS = ("/api/auth/", "/api/meta")
 READ_METHODS = ("GET", "HEAD", "OPTIONS")
+READ_ONLY_POSTS = ("/api/assistant/ask",)  # POST, but changes nothing
 
 
 def current_user(
@@ -85,13 +86,15 @@ def current_user(
             raise HTTPException(403, "Choose your own password first (Settings, My account).")
         if not user.mfa_enabled and _mfa_required(db):
             raise HTTPException(403, "Set up two-factor sign-in first. Your admin requires it.")
-        if user.role == "viewer" and request.method not in READ_METHODS:
+        if user.role == "viewer" and request.method not in READ_METHODS and path not in READ_ONLY_POSTS:
             raise HTTPException(403, "Your account can view only. Ask an admin to make this change.")
     now = datetime.now(timezone.utc)
     last = user.last_active
     if last is None or (now - (last if last.tzinfo else last.replace(tzinfo=timezone.utc))).total_seconds() > 300:
         user.last_active = now
         db.commit()
+    from . import access
+    access.apply(db, user)  # provider-level access for everything this request reads
     return user
 
 
@@ -103,7 +106,14 @@ def _mfa_required(db: Session) -> bool:
 
 def admin_user(user: User = Depends(current_user)) -> User:
     if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Admins only")
+        raise HTTPException(status_code=403, detail="Super admins only")
+    return user
+
+
+def manager_user(user: User = Depends(current_user)) -> User:
+    """Super admins and managers: provider assignments, field mapping approval, portal settings."""
+    if user.role not in ("admin", "manager"):
+        raise HTTPException(status_code=403, detail="Managers and super admins only")
     return user
 
 

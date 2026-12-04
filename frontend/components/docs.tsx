@@ -7,6 +7,7 @@ import { ExpChip, fmtDate } from "@/lib/ui";
 export type Doc = {
   id: number; provider_id: number; doc_type: string; filename: string; has_file: boolean; number: string; expires_on: string | null;
   days_left: number | null; extracted_by: string; extracted: any; renewal_requested: boolean; uploaded_at: string; provider_name?: string; issuer?: string; details?: string;
+  replaces_id?: number | null; warnings?: string[]; replace_candidates?: Doc[]; archived_at?: string | null;
 };
 
 /** Drag-and-drop uploader. Each file is uploaded, encrypted and read by AI on the server. */
@@ -14,7 +15,16 @@ export function DocUpload({ providerId, onUploaded }: { providerId: number; onUp
   const { toast, meta } = useApp();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const [queue, setQueue] = useState<{ name: string; state: "wait" | "busy" | "done" | "error"; msg?: string }[]>([]);
+  const [queue, setQueue] = useState<{ name: string; state: "wait" | "busy" | "done" | "error"; msg?: string; doc?: Doc; olds?: Doc[]; warn?: string[] }[]>([]);
+
+  async function replaceOld(idx: number, d: Doc, old: Doc) {
+    try {
+      await api(`/documents/${d.id}/replaces`, { body: { old_id: old.id } });
+      setQueue((q) => q.map((x, k) => (k === idx ? { ...x, olds: [] , msg: (x.msg || "") + " · replaced the older copy" } : x)));
+      toast("Saved as the new version. The old one is archived.");
+      onUploaded(d);
+    } catch (e: any) { toast(e.message, true); }
+  }
 
   async function upload(files: File[]) {
     if (!files.length) return;
@@ -28,7 +38,7 @@ export function DocUpload({ providerId, onUploaded }: { providerId: number; onUp
       try {
         const d = await api<Doc>(`/providers/${providerId}/documents`, { form });
         const msg = d.extracted_by === "failed" ? d.extracted?.notes : `${d.doc_type}${d.number ? " · " + d.number : ""}${d.expires_on ? " · expires " + fmtDate(d.expires_on) : ""}`;
-        setQueue((q) => q.map((x, k) => (k === idx ? { ...x, state: d.extracted_by === "failed" ? "error" : "done", msg } : x)));
+        setQueue((q) => q.map((x, k) => (k === idx ? { ...x, state: d.extracted_by === "failed" ? "error" : "done", msg, doc: d, olds: d.replace_candidates || [], warn: d.warnings || [] } : x)));
         onUploaded(d);
       } catch (e: any) {
         setQueue((q) => q.map((x, k) => (k === idx ? { ...x, state: "error", msg: e.message } : x)));
@@ -53,10 +63,18 @@ export function DocUpload({ providerId, onUploaded }: { providerId: number; onUp
       {queue.length > 0 && (
         <div className="list" style={{ marginTop: 12 }}>
           {queue.map((f, i) => (
-            <div className="item" key={i} style={{ padding: "8px 4px" }}>
+            <div className="item" key={i} style={{ padding: "8px 4px", flexWrap: "wrap" }}>
               {f.state === "busy" ? <div className="spin" /> : <i className="dot" style={{ background: f.state === "done" ? "#16A34A" : f.state === "error" ? "#DC2626" : "#CBD5E1" }} />}
               <div className="grow"><b>{f.name}</b> {f.msg && <span className="small muted">{f.msg}</span>}</div>
-              <span className="small muted">{f.state === "busy" ? "Encrypting & reading…" : f.state === "wait" ? "Waiting" : f.state === "done" ? "Saved" : "Saved, needs manual entry"}</span>
+              <span className="small muted">{f.state === "busy" ? "Encrypting & reading…" : f.state === "wait" ? "Waiting" : f.state === "done" ? "Saved" : "Not saved or needs manual entry"}</span>
+              {f.warn?.map((w) => <div key={w} className="small" style={{ flexBasis: "100%", color: "#B91C1C" }}>{w}</div>)}
+              {f.doc && f.olds && f.olds.length > 0 && (
+                <div className="small" style={{ flexBasis: "100%", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                  Is this a newer copy of {f.olds.length === 1 ? "this document" : "one of these"}?
+                  {f.olds.map((o) => <button key={o.id} className="btn sm" onClick={() => replaceOld(i, f.doc!, o)}>Yes, replaces {o.filename}{o.expires_on ? " (exp " + fmtDate(o.expires_on) + ")" : ""}</button>)}
+                  <button className="btn sm" onClick={() => setQueue((q) => q.map((x, k) => (k === i ? { ...x, olds: [] } : x)))}>No, keep both</button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -71,6 +89,11 @@ export function DocRow({ d, onChange, showProvider }: { d: Doc; onChange: () => 
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState({ doc_type: d.doc_type, number: d.number, expires_on: d.expires_on || "", issuer: d.issuer || "", details: d.details || "" });
   const low: string[] = d.extracted?.uncertain_fields || [];
+  const [versions, setVersions] = useState<Doc[] | null>(null);
+  async function showVersions() {
+    if (versions) return setVersions(null);
+    try { setVersions(await api<Doc[]>(`/documents/${d.id}/versions`)); } catch (e: any) { toast(e.message, true); }
+  }
 
   async function save() {
     try {
@@ -113,6 +136,10 @@ It stops counting for expirables and applications. You can restore it from Archi
           )}
         </div>
         {d.extracted?.notes && d.extracted_by !== "demo" && <div className="small muted" style={{ marginTop: 3 }}>{d.extracted.notes}</div>}
+        {d.warnings?.map((w) => <div key={w} className="small" style={{ marginTop: 3, color: "#B91C1C" }}>{w}</div>)}
+        {d.replaces_id && <button className="btn sm" style={{ marginTop: 4 }} onClick={showVersions}>{versions ? "Hide older versions" : "Older versions"}</button>}
+        {versions && <div className="small muted" style={{ marginTop: 4 }}>{versions.slice(1).map((v) => (
+          <div key={v.id}>{v.has_file ? <a href={`/api/documents/${v.id}/file`} target="_blank" rel="noreferrer">{v.filename}</a> : v.filename}{v.expires_on ? " · expiry " + fmtDate(v.expires_on) : ""} · uploaded {fmtDate(v.uploaded_at)}</div>))}</div>}
       </td>
       <td>{d.number || "Not added"} {low.includes("document_number") && <span className="chip amber">Check</span>}
         {(d.issuer || d.details) && <div className="small muted">{[d.issuer, d.details && "Limits " + d.details].filter(Boolean).join(" · ")}</div>}</td>

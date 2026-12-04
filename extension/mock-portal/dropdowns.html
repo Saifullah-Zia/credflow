@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Drop-down lists · Test Payer Portal</title><link rel="stylesheet" href="./style.css">
+<style>
+  .s2, .kd { display: inline-block; min-width: 220px; border: 1px solid #94a3b8; border-radius: 4px; padding: 6px 8px; background: #fff; cursor: pointer; }
+  .list { position: absolute; z-index: 5; background: #fff; border: 1px solid #94a3b8; margin: 2px 0 0; padding: 0; list-style: none; min-width: 220px; max-height: 220px; overflow: auto; }
+  .list li { padding: 5px 8px; cursor: pointer; }
+  .list li:hover { background: #e2e8f0; }
+  .field { position: relative; margin: 10px 0; }
+  .field > label, .field > span.lbl { display: block; font-weight: 600; margin-bottom: 4px; }
+</style></head>
+<body><header><b>Test Payer Portal</b> · Practitioner details (drop-down lists)</header>
+<main>
+<form action="#" onsubmit="event.preventDefault()">
+  <h2>Practitioner</h2>
+
+  <!-- 1. A plain browser list whose choices are written differently from the profile -->
+  <div class="field"><label for="designation">Professional designation</label>
+    <select id="designation" name="designation">
+      <option value="">Select one</option><option value="1">DO - Doctor of Osteopathy</option>
+      <option value="2">MD - Doctor of Medicine</option><option value="3">NP - Nurse Practitioner</option><option value="4">PA - Physician Assistant</option>
+    </select></div>
+
+  <!-- 2. A "select2" style box: the real select is hidden; the box follows the select's change event -->
+  <div class="field"><label for="lic_state">License state</label>
+    <select id="lic_state" name="lic_state" style="display:none">
+      <option value="">Select a state</option><option value="DC">District of Columbia</option><option value="MD">Maryland</option><option value="VA">Virginia</option>
+    </select><span class="select2-container s2" id="lic_state_box"><span class="select2-selection" role="combobox" aria-expanded="false">Select a state</span></span></div>
+
+  <!-- 3. A "Kendo" style box: it ignores changes to the hidden select and only updates when its own list is clicked -->
+  <div class="field"><label for="prac_state">Practice location state</label>
+    <span class="k-dropdown kd" id="prac_state_box"><select id="prac_state" name="prac_state" style="display:none">
+      <option value="">Choose...</option><option value="DC">District of Columbia</option><option value="MD">Maryland</option><option value="VA">Virginia</option>
+    </select><span class="k-input">Choose...</span></span></div>
+
+  <h2>Specialty</h2>
+  <!-- 4. A button that opens a list (ARIA combobox); the choices exist only while it is open -->
+  <div class="field"><span class="lbl" id="spec_lbl">Primary specialty</span>
+    <button type="button" class="s2" id="spec" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="spec_list" aria-labelledby="spec_lbl spec">Choose a specialty</button>
+    <ul class="list" id="spec_list" role="listbox" hidden></ul></div>
+
+  <h2>Practice location</h2>
+  <!-- 5. A type-ahead box: type, then pick from the suggestions -->
+  <div class="field"><label for="city">Practice city</label>
+    <input id="city" name="city" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="city_list" autocomplete="off">
+    <ul class="list" id="city_list" role="listbox" hidden></ul></div>
+
+  <h2>Education</h2>
+  <!-- 6. A list for a value the profile does not have: the panel offers the page's own choices -->
+  <div class="field"><label for="school_deg">Medical school degree</label>
+    <select id="school_deg" name="school_deg">
+      <option value="">Select</option><option value="MD">Doctor of Medicine</option><option value="DO">Doctor of Osteopathic Medicine</option><option value="MBBS">Bachelor of Medicine, Bachelor of Surgery</option>
+    </select></div>
+
+  <p><button type="submit" id="save">Save and continue</button></p>
+  <p id="saved" hidden>Saved (test page: nothing is sent).</p>
+</form>
+</main>
+<script>
+  // Each box imitates how a common drop-down library behaves. All values are made up.
+  function openList(ul, items, onPick, anchor) {
+    ul.innerHTML = "";
+    items.forEach(function (t) {
+      var li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.textContent = t;
+      li.addEventListener("click", function () { onPick(t); close(); });
+      ul.appendChild(li);
+    });
+    ul.hidden = false;
+    if (anchor) anchor.setAttribute("aria-expanded", "true");
+    function close() { ul.hidden = true; if (anchor) anchor.setAttribute("aria-expanded", "false"); }
+    return close;
+  }
+  function floatingList(box) {
+    var ul = document.createElement("ul");
+    ul.className = "list";
+    ul.hidden = true;
+    box.parentElement.appendChild(ul);
+    return ul;
+  }
+  function textsOf(sel) { return Array.from(sel.options).slice(1).map(function (o) { return o.text; }); }
+  function valueFor(sel, text) { return Array.from(sel.options).find(function (o) { return o.text === text; }).value; }
+
+  // 2. select2 style: list items use the library's class; the box follows the select's change event
+  (function () {
+    var sel = document.getElementById("lic_state"), box = document.getElementById("lic_state_box"), shown = box.firstElementChild, ul = floatingList(box);
+    sel.addEventListener("change", function () { shown.textContent = sel.options[sel.selectedIndex].text; });
+    box.addEventListener("mousedown", function () {
+      openList(ul, textsOf(sel), function (t) { sel.value = valueFor(sel, t); sel.dispatchEvent(new Event("change", { bubbles: true })); });
+      Array.from(ul.children).forEach(function (li) { li.className = "select2-results__option"; });
+    });
+  })();
+
+  // 3. Kendo style: ignores the select's change event, items have no role, opens on click
+  (function () {
+    var sel = document.getElementById("prac_state"), box = document.getElementById("prac_state_box"), shown = box.querySelector(".k-input"), ul = floatingList(box);
+    box.addEventListener("click", function () {
+      openList(ul, textsOf(sel), function (t) { sel.value = valueFor(sel, t); shown.textContent = t; });
+      Array.from(ul.children).forEach(function (li) { li.removeAttribute("role"); li.className = "k-list-item"; });
+    });
+  })();
+
+  // 4. ARIA button combobox: choices are created when it opens
+  (function () {
+    var btn = document.getElementById("spec"), ul = document.getElementById("spec_list");
+    btn.addEventListener("click", function () {
+      if (!ul.hidden) { ul.hidden = true; return; }
+      openList(ul, ["Family Medicine", "Family Medicine - Sports Medicine", "Pediatrics", "Psychiatry"], function (t) { btn.textContent = t; }, btn);
+    });
+  })();
+
+  // 5. type-ahead: suggestions appear while typing
+  (function () {
+    var input = document.getElementById("city"), ul = document.getElementById("city_list");
+    var cities = ["Mocktown", "Sampleburg", "Testburg", "Testville"];
+    input.addEventListener("input", function () {
+      var q = input.value.toLowerCase();
+      var hits = cities.filter(function (c) { return q && c.toLowerCase().indexOf(q) === 0; });
+      if (!hits.length) { ul.hidden = true; return; }
+      openList(ul, hits, function (t) { input.value = t; }, input);
+    });
+  })();
+
+  document.querySelector("form").addEventListener("submit", function () { document.getElementById("saved").hidden = false; });
+</script>
+</body></html>

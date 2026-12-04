@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import ai, mailer, portals
+from .. import access, ai, mailer, playbooks, portals
 from ..db import get_db
 from ..models import Activity, Document, Enrollment, FollowUp, Provider, User
 from ..payers import BEFORE_SUBMIT, FOLLOWUP_AFTER_DAYS, MEDICAID_STATES, PANEL_CLOSED, PAYER_STATUS, REJECTED, SIGNED, WAITING_ON_PAYER, PAYER_INFO, PAYERS, PLAYBOOKS, RECRED_YEARS, STAGES, STATE_NOTES
@@ -41,11 +41,8 @@ def matrix(db: Session = Depends(get_db), user: User = Depends(current_user)):
     return {"payers": used, "rows": rows}
 
 
-def _state_note(state: str, payer: int) -> str | None:
-    note = STATE_NOTES.get(state or "", {}).get(payer)
-    for st in PAYER_INFO[payer].get("states", []):
-        note = note or STATE_NOTES.get(st, {}).get(payer)
-    return note
+def _state_note(db: Session, state: str, payer: int) -> dict | None:
+    return playbooks.state_note(db, state, payer)
 
 
 def _npi_check(p: Provider) -> dict:
@@ -88,8 +85,8 @@ def detail(pid: int, payer: int, state: str = "", db: Session = Depends(get_db),
     return {
         **enr_out(e),
         "provider": {"id": p.id, "name": p.name, "npi": p.npi, "state": p.state, "specialty": p.specialty},
-        "playbook": PLAYBOOKS[payer], "medicaid_state": MEDICAID_STATES.get(st) if payer == 1 else None,
-        "state_note": _state_note(st, payer), "recred_years": RECRED_YEARS[payer], "enroll_state": st,
+        "playbook": playbooks.one(db, payer), "medicaid_state": MEDICAID_STATES.get(st) if payer == 1 else None,
+        "state_note": _state_note(db, st, payer), "recred_years": RECRED_YEARS[payer], "enroll_state": st,
         "siblings": [{"payer": x.payer, "state": x.state, "name": enr_name(x), "href": enr_href(x)}
                      for x in sorted(p.enrollments, key=lambda x: (x.payer, x.state))],
         "links": portals.enrollment_links(payer, st), "apply_steps": portals.APPLY_STEPS.get(payer, []),
@@ -134,7 +131,7 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
         elif a == "send_signature":
             if e.stage != 1:
                 raise HTTPException(400, "Prepare the application data first")
-            e.stage = 2
+            e.stage, e.signature_sent_on = 2, parse_date(body.date) or date.today()
             event(db, e, "Marked as sent to the provider for signature (sent outside the app)", user.name)
             log(db, user.name, f"Marked {y} application as sent to {p.name} for signature", link)
             msg = "Saved: waiting for the provider's signature"
@@ -147,7 +144,7 @@ def action(pid: int, payer: int, body: ActionIn, request: Request, state: str = 
         elif a == "signature_received":
             if e.stage != 2:
                 raise HTTPException(400, "This application is not waiting for a signature")
-            e.stage = SIGNED
+            e.stage, e.signature_received_on = SIGNED, parse_date(body.date) or date.today()
             event(db, e, "Provider signature received" + (f" on {parse_date(body.date)}" if parse_date(body.date) else "") + (f". {body.note.strip()}" if body.note.strip() else ""), user.name)
             log(db, user.name, f"{p.name} signed the {y} application", link)
             msg = "Signature saved. Ready to submit."
@@ -514,6 +511,7 @@ def firmer_followup(fid: int, db: Session = Depends(get_db), user: User = Depend
 def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user)):
     providers = db.scalars(select(Provider).where(Provider.archived_at.is_(None)).options(selectinload(Provider.enrollments).selectinload(Enrollment.followups),
                                                     selectinload(Provider.documents))).all()
+    pbs = playbooks.current(db)
     counts = [0] * len(STAGES)
     by_type = {"Government": [0] * len(STAGES), "Commercial": [0] * len(STAGES)}
     queue = []
@@ -540,7 +538,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
                 queue.append({"kind": "followup", "label": "Approve email", "text": f"Follow-up to {y} for {p.name} is waiting for approval", "href": "/followups", "sort": 1, "key": f"approve:{fu.id}", "pid": p.id})
             if e.stage == 3:
                 last = e.last_checked or e.submitted_on
-                every = PLAYBOOKS[e.payer]["followup_days"]
+                every = pbs[e.payer]["followup_days"]
                 if last and (today - last).days >= every:
                     queue.append({"kind": "check", "label": "Status check", "text": f"{p.name}: check {y} status (last checked {(today - last).days} days ago)", "href": enr_href(e), "sort": 5, "key": f"check:{e.id}:{last}", "pid": p.id})
             if e.stage == PANEL_CLOSED and e.retry_on and (e.retry_on - today).days <= 14:
@@ -555,10 +553,32 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
                 queue.append({"kind": "expiring", "label": "Expired" if dl < 0 else "Expiring", "text": f"{p.name}: {d.doc_type} " + (f"expired {-dl} days ago" if dl < 0 else f"expires in {dl} days"), "href": "/expirables", "sort": dl, "key": f"doc:{d.id}:{d.expires_on}", "pid": p.id})
     order = {"info": -2, "submit": -1, "signature": 0, "followup": 1, "expiring": 2, "caqh": 3, "recred": 4, "check": 5, "retry": 6}
     queue.sort(key=lambda q: (order[q["kind"]], q["sort"]))
-    activity = db.scalars(select(Activity).order_by(Activity.id.desc()).limit(10)).all()
+    activity = [a for a in db.scalars(select(Activity).order_by(Activity.id.desc()).limit(200)) if access.link_visible(db, a.link)][:10]
     raw = get_setting(db, "last_daily_summary")
+    # Team workload: open and late tasks per person, finished in the last 7 days
+    from ..models import Task
+    from .. import jobs
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+    work = {}
+    for u in db.scalars(select(User).where(User.active.is_(True), User.role != "viewer")).all():
+        work[u.id] = {"id": u.id, "name": u.name, "open": 0, "late": 0, "done_week": 0}
+    for t in db.scalars(select(Task)).all():
+        w = work.get(t.assignee_id)
+        if not w:
+            continue
+        if t.status == "open":
+            w["open"] += 1
+            if t.due_on and t.due_on < today:
+                w["late"] += 1
+        elif t.done_at and (t.done_at if t.done_at.tzinfo else t.done_at.replace(tzinfo=timezone.utc)) >= week_ago:
+            w["done_week"] += 1
+    slow = sorted(({"provider": p.name, "payer": enr_name(e), "days": days_pending(e), "href": enr_href(e)}
+                   for p in providers for e in p.enrollments if e.stage in (3, 4) and days_pending(e) >= 60), key=lambda x: -x["days"])
     return {
         "daily": json.loads(raw) if raw else None,
+        "job_failures": jobs.failures(),
+        "workload": sorted(work.values(), key=lambda w: (-w["late"], -w["open"], w["name"])),
+        "slow": slow[:20], "slow_count": len(slow),
         "counts": counts, "total": sum(counts), "by_type": by_type, "queue": queue,
         "activity": [{"at": iso(a.at), "who": a.who, "what": a.what, "link": a.link} for a in activity],
     }

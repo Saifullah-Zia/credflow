@@ -27,6 +27,13 @@ export default function Dashboard() {
         <div><h1>Good day, {user.name.split(" ")[0]}</h1><p className="sub">Here is what needs a person today.</p></div>
         <div className="btns"><Link className="btn" href="/enrollments">Open enrollment board</Link><Link className="btn primary" href="/providers/new">+ Add provider</Link></div>
       </div>
+      {data.job_failures?.length > 0 && (
+        <div className="banner red" style={{ marginBottom: 14, borderRadius: 10, padding: "10px 14px" }}>
+          <b>{data.job_failures.length} automatic job{data.job_failures.length === 1 ? "" : "s"} failed after 3 tries.</b>{" "}
+          {data.job_failures.map((f: any) => `${f.job}: ${f.error}`).join("; ")}{" "}
+          {user.role === "admin" ? <Link href="/settings">Open the job log in Settings</Link> : "Tell an admin."}
+        </div>
+      )}
       {data.daily && (
         <section className="card pad" style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 14 }}>
           <span className="chip teal">Daily check</span>
@@ -84,6 +91,33 @@ export default function Dashboard() {
             </section>
           );
         })}
+      </div>
+      <div className="grid g2">
+        <section className="card">
+          <div className="head"><h3>Team workload</h3><Link className="btn sm" href="/tasks">Tasks</Link></div>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Person</th><th>Open tasks</th><th>Late</th><th>Done this week</th></tr></thead>
+              <tbody>
+                {data.workload.map((w: any) => (
+                  <tr key={w.id}><td><b>{w.name}</b></td><td>{w.open}</td><td>{w.late ? <span className="chip red">{w.late}</span> : 0}</td><td>{w.done_week}</td></tr>
+                ))}
+                {!data.workload.length && <tr><td colSpan={4} className="empty">No team members yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section className="card">
+          <div className="head"><h3>Waiting on the payer 60+ days</h3>{data.slow_count > 0 && <span className="chip amber">{data.slow_count}</span>}</div>
+          <div className="list">
+            {data.slow.map((x: any) => (
+              <div className="item" key={x.href}><div className="grow"><b>{x.provider}</b> <span className="small muted">{x.payer}</span></div>
+                <span className="small">{x.days} days</span><Link className="btn sm" href={x.href}>Open</Link></div>
+            ))}
+            {!data.slow.length && <div className="empty">Nothing has waited 60 days or more.</div>}
+            {data.slow_count > data.slow.length && <div className="small muted pad">Showing the {data.slow.length} longest.</div>}
+          </div>
+        </section>
       </div>
       <section className="card">
         <div className="head"><h3>Recent activity</h3></div>

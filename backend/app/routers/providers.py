@@ -11,10 +11,10 @@ from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import ai, credfile, nppes
+from .. import access, records, ai, credfile, nppes
 from ..config import settings
 from ..db import get_db
-from ..models import Document, Enrollment, Group, Provider, User, WorkHistory
+from ..models import Document, Education, Enrollment, Group, License, Location, Provider, ProviderAssignment, ProviderContact, User, WorkHistory
 from ..payers import DISCLOSURES, DOC_TYPES, PAYERS, PLAYBOOKS
 from ..security import client_ip, current_user, decrypt_bytes, decrypt_str, encrypt_bytes, encrypt_str
 from ..services import (audit, days_left, doc_of, doc_out, enr_out, ensure_enrollments, event, get_setting, iso, log, parse_date,
@@ -36,7 +36,7 @@ def provider_detail(db: Session, p: Provider) -> dict:
     dob = decrypt_str(p.dob_enc)
     return {
         **provider_summary(p),
-        "email": p.email, "phone": p.phone, "caqh_id": p.caqh_id, "caqh_attest_due": iso(p.caqh_attest_due),
+        "email": p.email, "phone": p.phone, "fax": p.fax, "suffix": p.suffix, "caqh_id": p.caqh_id, "caqh_attest_due": iso(p.caqh_attest_due),
         "caqh_days_left": days_left(p.caqh_attest_due),
         "tin": p.tin, "practice_address": p.practice_address,
         "ssn_masked": f"•••-••-{p.ssn_last4}" if p.ssn_last4 else "",
@@ -50,7 +50,11 @@ def provider_detail(db: Session, p: Provider) -> dict:
         "archived_documents": [{**doc_out(d), "archived_at": iso(d.archived_at), "archived_by": d.archived_by}
                                for d in p.all_documents if d.archived_at],
         "archived_at": iso(p.archived_at),
+        "licenses": [records.lic_out(x) for x in sorted(p.licenses, key=lambda x: (not x.is_primary, x.kind, x.state))],
+        "locations": [records.loc_out(x) for x in sorted(p.locations, key=lambda x: (not x.is_primary, x.id))],
         "work_history": [credfile.wh_out(w) for w in sorted(p.work_history, key=lambda w: w.start, reverse=True)],
+        "education": [records.edu_out(x) for x in sorted(p.education, key=lambda x: (x.start or date.min), reverse=True)],
+        "contacts": [records.contact_out(x) for x in p.contacts],
         "work_gaps": credfile.work_gaps(p),
         "disclosures": credfile.disclosures_of(p),
         "license_verified": json.loads(p.license_verified) if p.license_verified else None,
@@ -80,6 +84,8 @@ class ProviderIn(BaseModel):
     state: str | None = None
     email: str | None = None
     phone: str | None = None
+    fax: str | None = None
+    suffix: str | None = None
     ssn: str | None = None
     dob: str | None = None
     caqh_id: str | None = None
@@ -102,7 +108,7 @@ def _apply(p: Provider, body: ProviderIn, db: Session) -> None:
         raise HTTPException(400, "NPI must be 10 digits")
     if any(k in data and (data[k] or "").strip() != getattr(p, k) for k in ["name", "npi", "specialty", "state", "practice_address"]):
         p.npi_check, p.npi_verified_at = None, None  # details changed: check NPPES again
-    for k in ["name", "specialty", "npi", "email", "phone", "caqh_id", "tin", "practice_address"]:
+    for k in ["name", "specialty", "npi", "email", "phone", "fax", "suffix", "caqh_id", "tin", "practice_address"]:
         if k in data and data[k] is not None:
             setattr(p, k, data[k].strip())
     if data.get("state") is not None:
@@ -126,6 +132,9 @@ def create_provider(body: ProviderIn, request: Request, db: Session = Depends(ge
     _apply(p, body, db)
     db.add(p)
     db.flush()
+    if access.restricted(db, user):  # assigned-only mode: the person who adds a provider can work on it
+        db.add(ProviderAssignment(user_id=user.id, provider_id=p.id, assigned_by=user.name))
+        access.allow(db, p.id)
     audit(db, user.name, f"Created provider {p.name}", client_ip(request))
     log(db, user.name, f"Added provider {p.name}", f"/providers/{p.id}")
     db.commit()
@@ -474,38 +483,55 @@ def _sniff(data: bytes) -> str:
     return ""
 
 
-@router.post("/providers/{pid}/documents")
-async def upload_document(pid: int, request: Request, file: UploadFile = File(...), doc_type: str = Form(""),
-                          db: Session = Depends(get_db), user: User = Depends(current_user)):
-    p = _provider(db, pid)
-    data = await file.read()
+def save_upload(db: Session, p: Provider, data: bytes, filename: str, doc_type: str, who: str) -> Document:
+    """Check, read, encrypt and save one uploaded file. Used by the team and by provider upload links."""
+    filename = (filename or "upload")[:255]
     if len(data) > MAX_UPLOAD:
         raise HTTPException(400, "File is larger than 25 MB")
     if not data:
         raise HTTPException(400, "The file is empty")
     ctype = _sniff(data)
     if not ctype:
-        raise HTTPException(400, f"{file.filename or 'This file'} is not a real PDF or image (PNG, JPG, GIF, WEBP). Save it as PDF and try again.")
+        raise HTTPException(400, f"{filename} is not a real PDF or image (PNG, JPG, GIF, WEBP). Save it as PDF and try again.")
+    digest = records.sha256(data)
+    dup = next((x for x in p.all_documents if x.sha256 == digest), None)
+    if dup:
+        where = "in Archived documents" if dup.archived_at else "already"
+        raise HTTPException(400, f"{filename} is the same file as {dup.doc_type} ({dup.filename}), {where} saved for this provider.")
     try:
-        fields, by = ai.extract_document(db, get_setting(db, "ai_model"), data, ctype, file.filename or "upload")
+        fields, by = ai.extract_document(db, get_setting(db, "ai_model"), data, ctype, filename)
     except ai.AIError as e:
         fields, by = {"doc_type": doc_type or "Other", "notes": f"AI could not read this file: {e}", "uncertain_fields": []}, "failed"
 
     stored = f"{uuid.uuid4().hex}.bin"
     (Path(settings.storage_dir) / stored).write_bytes(encrypt_bytes(data))
     dtype = doc_type if doc_type in DOC_TYPES else fields.get("doc_type") or "Other"
-    d = Document(provider_id=p.id, doc_type=dtype, filename=file.filename or "upload", content_type=ctype, stored_name=stored,
+    warn = records.name_mismatch(p, fields.get("provider_name", ""))
+    if warn:
+        fields["name_warning"] = warn
+    d = Document(provider_id=p.id, doc_type=dtype, filename=filename, content_type=ctype, stored_name=stored, sha256=digest,
                  number=fields.get("document_number", ""), expires_on=parse_date(fields.get("expiry_date")),
                  extracted_json=json.dumps(fields), extracted_by=by,
                  issuer=(fields.get("issuer") or "")[:255], details=(fields.get("coverage_limits") or "")[:500])
     db.add(d)
-    if dtype == "CAQH attestation" and d.expires_on:
+    db.flush()
+    records.license_from_document(db, p, d)
+    if dtype == "CAQH attestation" and d.expires_on and not p.caqh_attest_due:
         p.caqh_attest_due = d.expires_on
-    who = "AI" if by not in ("demo", "failed") else user.name
-    log(db, who, f"Read {dtype} for {p.name}" + (" (demo mode)" if by == "demo" else ""), f"/providers/{p.id}")
-    audit(db, user.name, f"Uploaded {file.filename} for {p.name}", client_ip(request))
+    log(db, "AI" if by not in ("demo", "failed") else who, f"Read {dtype} for {p.name}" + (" (demo mode)" if by == "demo" else ""), f"/providers/{p.id}")
+    return d
+
+
+@router.post("/providers/{pid}/documents")
+async def upload_document(pid: int, request: Request, file: UploadFile = File(...), doc_type: str = Form(""),
+                          db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = _provider(db, pid)
+    d = save_upload(db, p, await file.read(), file.filename or "upload", doc_type, user.name)
+    if d.doc_type == "CAQH attestation" and d.expires_on:
+        p.caqh_attest_due = d.expires_on
+    audit(db, user.name, f"Uploaded {d.filename} for {p.name}", client_ip(request))
     db.commit()
-    return doc_out(d)
+    return {**doc_out(d), "replace_candidates": [doc_out(x) for x in records.replace_candidates(p, d)]}
 
 
 class DocIn(BaseModel):
@@ -617,3 +643,344 @@ def request_all(within: int = 120, db: Session = Depends(get_db), user: User = D
         log(db, user.name, f"Requested {len(docs)} document renewals")
     db.commit()
     return {"count": len(docs)}
+
+
+# ============ Licenses and locations ============
+class LicenseIn(BaseModel):
+    kind: str | None = None
+    state: str | None = None
+    number: str | None = None
+    issued_on: str | None = None
+    expires_on: str | None = None
+    status: str | None = None
+    is_primary: bool | None = None
+    issuer: str | None = None
+    specialty: str | None = None
+
+
+def _apply_license(x: License, body: LicenseIn) -> None:
+    data = body.model_dump(exclude_unset=True)
+    if "kind" in data:
+        if data["kind"] not in records.LICENSE_KINDS:
+            raise HTTPException(400, "Choose state license, CDS registration, DEA registration or board certification")
+        x.kind = data["kind"]
+    if data.get("state") is not None:
+        st = data["state"].strip().upper()
+        if st and not records.STATE_RE.match(st):
+            raise HTTPException(400, "Enter the 2 letter state, for example MD")
+        x.state = st
+    if data.get("number") is not None:
+        x.number = data["number"].strip()[:100]
+    for k in ("issuer", "specialty"):
+        if data.get(k) is not None:
+            setattr(x, k, data[k].strip()[:255])
+    for k in ("issued_on", "expires_on"):
+        if k in data:
+            setattr(x, k, parse_date(data[k]))
+    if data.get("status") is not None:
+        if data["status"] not in records.LICENSE_STATUS:
+            raise HTTPException(400, "Unknown status")
+        x.status = data["status"]
+
+
+@router.post("/providers/{pid}/licenses")
+def add_license(pid: int, body: LicenseIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = _provider(db, pid)
+    x = License(provider_id=p.id, kind="State license")
+    _apply_license(x, body)
+    if not x.number and x.kind != "Board certification":
+        raise HTTPException(400, "Enter the license or registration number")
+    if x.kind == "Board certification" and not x.issuer:
+        raise HTTPException(400, "Enter the certifying board")
+    p.licenses.append(x)
+    if body.is_primary or not any(y.kind == x.kind for y in p.licenses if y is not x):
+        for y in p.licenses:
+            y.is_primary = y is x if y.kind == x.kind else y.is_primary
+    audit(db, user.name, f"Added {x.kind} {x.state} for {p.name}", client_ip(request))
+    db.commit()
+    return records.lic_out(x)
+
+
+def _license(db: Session, lid: int) -> License:
+    x = db.get(License, lid)
+    if not x:
+        raise HTTPException(404, "License not found")
+    return x
+
+
+@router.patch("/licenses/{lid}")
+def edit_license(lid: int, body: LicenseIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = _license(db, lid)
+    before = (x.kind, x.state, x.number, x.expires_on, x.issuer, x.specialty)
+    _apply_license(x, body)
+    if before != (x.kind, x.state, x.number, x.expires_on, x.issuer, x.specialty) and x.verified_at:
+        x.verified_at, x.verified_by, x.verify_note = None, "", ""  # changed details must be checked again
+    if body.is_primary:
+        p = db.get(Provider, x.provider_id)
+        for y in p.licenses:
+            if y.kind == x.kind:
+                y.is_primary = y.id == x.id
+    audit(db, user.name, f"Edited {x.kind} {x.state} {x.number}", client_ip(request))
+    db.commit()
+    return records.lic_out(x)
+
+
+class VerifyIn(BaseModel):
+    note: str
+
+
+@router.post("/licenses/{lid}/verify")
+def verify_license(lid: int, body: VerifyIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """A person checked the license at the source (state board, DEA lookup)."""
+    x = _license(db, lid)
+    if not body.note.strip():
+        raise HTTPException(400, "Say where you checked it, for example the Maryland Board of Physicians website")
+    x.verified_at, x.verified_by, x.verify_note = datetime.now(timezone.utc), user.name, body.note.strip()[:500]
+    audit(db, user.name, f"Verified {x.kind} {x.state} {x.number}: {x.verify_note}", client_ip(request))
+    db.commit()
+    return records.lic_out(x)
+
+
+@router.delete("/licenses/{lid}")
+def delete_license(lid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = _license(db, lid)
+    audit(db, user.name, f"Removed {x.kind} {x.state} {x.number}", client_ip(request))
+    db.delete(x)
+    db.commit()
+    return {"ok": True}
+
+
+class LocationIn(BaseModel):
+    name: str | None = None
+    kind: str | None = None
+    address: str | None = None
+    state: str | None = None
+    phone: str | None = None
+    fax: str | None = None
+    is_primary: bool | None = None
+    accepting_new: bool | None = None
+
+
+def _apply_location(x: Location, body: LocationIn) -> None:
+    data = body.model_dump(exclude_unset=True)
+    if data.get("kind") is not None:
+        if data["kind"] not in ("practice", "mailing", "billing"):
+            raise HTTPException(400, "Choose practice, mailing or billing")
+        x.kind = data["kind"]
+    for k in ("name", "address", "phone", "fax"):
+        if data.get(k) is not None:
+            setattr(x, k, data[k].strip())
+    if data.get("state") is not None:
+        st = data["state"].strip().upper()
+        if st and not records.STATE_RE.match(st):
+            raise HTTPException(400, "Enter the 2 letter state, for example MD")
+        x.state = st
+    if data.get("accepting_new") is not None:
+        x.accepting_new = data["accepting_new"]
+
+
+def _set_primary_location(p: Provider, x: Location) -> None:
+    for y in p.locations:
+        y.is_primary = y is x
+    if x.kind == "practice" and x.address:
+        p.practice_address = x.address  # applications read the primary practice address
+
+
+@router.post("/providers/{pid}/locations")
+def add_location(pid: int, body: LocationIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = _provider(db, pid)
+    x = Location(provider_id=p.id)
+    _apply_location(x, body)
+    if not x.address:
+        raise HTTPException(400, "Enter the address")
+    p.locations.append(x)
+    if body.is_primary or not any(y.is_primary for y in p.locations if y is not x):
+        _set_primary_location(p, x)
+    audit(db, user.name, f"Added location {x.name or x.address} for {p.name}", client_ip(request))
+    db.commit()
+    return records.loc_out(x)
+
+
+@router.patch("/locations/{lid}")
+def edit_location(lid: int, body: LocationIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(Location, lid)
+    if not x:
+        raise HTTPException(404, "Location not found")
+    _apply_location(x, body)
+    p = db.get(Provider, x.provider_id)
+    if body.is_primary or x.is_primary:
+        _set_primary_location(p, x)
+    audit(db, user.name, f"Edited location {x.name or x.address} for {p.name}", client_ip(request))
+    db.commit()
+    return records.loc_out(x)
+
+
+@router.delete("/locations/{lid}")
+def delete_location(lid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(Location, lid)
+    if not x:
+        raise HTTPException(404, "Location not found")
+    p = db.get(Provider, x.provider_id)
+    audit(db, user.name, f"Removed location {x.name or x.address} for {p.name}", client_ip(request))
+    p.locations.remove(x)
+    if x.is_primary and p.locations:
+        _set_primary_location(p, p.locations[0])
+    db.commit()
+    return {"ok": True}
+
+
+# ============ Document versions ============
+class ReplaceIn(BaseModel):
+    old_id: int
+
+
+@router.post("/documents/{did}/replaces")
+def mark_replaces(did: int, body: ReplaceIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    """The new document is a newer version of old_id: link them and archive the old one."""
+    d, old = db.get(Document, did), db.get(Document, body.old_id)
+    if not d or not old or old.provider_id != d.provider_id or old.id == d.id:
+        raise HTTPException(404, "Document not found")
+    d.replaces_id = old.id
+    if not old.archived_at:
+        old.archived_at, old.archived_by = datetime.now(timezone.utc), user.name
+    for x in db.scalars(select(License).where(License.document_id == old.id)).all():
+        if not x.verified_at:
+            x.document_id = d.id
+            if d.expires_on:
+                x.expires_on = d.expires_on
+    audit(db, user.name, f"Saved {d.filename} as the new version of {old.filename}", client_ip(request))
+    db.commit()
+    return doc_out(d)
+
+
+@router.get("/documents/{did}/versions")
+def versions(did: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    d = db.get(Document, did)
+    if not d:
+        raise HTTPException(404, "Document not found")
+    return [{**doc_out(x), "archived_at": iso(x.archived_at)} for x in records.doc_versions(db, d)]
+
+
+# ============ Education and training ============
+class EducationIn(BaseModel):
+    kind: str | None = None
+    institution: str | None = None
+    program: str | None = None
+    city: str | None = None
+    state: str | None = None
+    start: str | None = None
+    end: str | None = None
+    completed: bool | None = None
+
+
+def _apply_edu(x: Education, body: EducationIn) -> None:
+    data = body.model_dump(exclude_unset=True)
+    if data.get("kind") is not None:
+        if data["kind"] not in records.EDUCATION_KINDS:
+            raise HTTPException(400, "Choose one of: " + ", ".join(records.EDUCATION_KINDS))
+        x.kind = data["kind"]
+    for k in ("institution", "program", "city", "state"):
+        if data.get(k) is not None:
+            setattr(x, k, data[k].strip()[:255])
+    for k in ("start", "end"):
+        if k in data:
+            setattr(x, k, parse_date(data[k]))
+    if data.get("completed") is not None:
+        x.completed = data["completed"]
+    if x.start and x.end and x.end < x.start:
+        raise HTTPException(400, "The end date is before the start date")
+
+
+@router.post("/providers/{pid}/education")
+def add_education(pid: int, body: EducationIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = _provider(db, pid)
+    x = Education(provider_id=p.id)
+    _apply_edu(x, body)
+    if not x.institution:
+        raise HTTPException(400, "Enter the school or hospital")
+    p.education.append(x)
+    audit(db, user.name, f"Added {x.kind} for {p.name}", client_ip(request))
+    db.commit()
+    return records.edu_out(x)
+
+
+@router.patch("/education/{eid}")
+def edit_education(eid: int, body: EducationIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(Education, eid)
+    if not x:
+        raise HTTPException(404, "Not found")
+    _apply_edu(x, body)
+    audit(db, user.name, f"Edited {x.kind} {x.institution}", client_ip(request))
+    db.commit()
+    return records.edu_out(x)
+
+
+@router.delete("/education/{eid}")
+def delete_education(eid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(Education, eid)
+    if not x:
+        raise HTTPException(404, "Not found")
+    audit(db, user.name, f"Removed {x.kind} {x.institution}", client_ip(request))
+    db.delete(x)
+    db.commit()
+    return {"ok": True}
+
+
+# ============ References and contacts ============
+class ContactIn(BaseModel):
+    kind: str | None = None
+    name: str | None = None
+    title: str | None = None
+    organization: str | None = None
+    phone: str | None = None
+    fax: str | None = None
+    email: str | None = None
+    address: str | None = None
+
+
+def _apply_contact(x: ProviderContact, body: ContactIn) -> None:
+    data = body.model_dump(exclude_unset=True)
+    if data.get("kind") is not None:
+        if data["kind"] not in records.CONTACT_KINDS:
+            raise HTTPException(400, "Choose reference, practice or credentialing")
+        x.kind = data["kind"]
+    for k in ("name", "title", "organization", "phone", "fax", "email", "address"):
+        if data.get(k) is not None:
+            setattr(x, k, data[k].strip()[:500 if k == "address" else 255])
+    if x.email and "@" not in x.email:
+        raise HTTPException(400, "Enter a valid email")
+
+
+@router.post("/providers/{pid}/contacts")
+def add_contact(pid: int, body: ContactIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    p = _provider(db, pid)
+    x = ProviderContact(provider_id=p.id)
+    _apply_contact(x, body)
+    if not x.name:
+        raise HTTPException(400, "Enter the name")
+    p.contacts.append(x)
+    audit(db, user.name, f"Added {records.CONTACT_KINDS[x.kind].lower()} {x.name} for {p.name}", client_ip(request))
+    db.commit()
+    return records.contact_out(x)
+
+
+@router.patch("/contacts/{cid}")
+def edit_contact(cid: int, body: ContactIn, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(ProviderContact, cid)
+    if not x:
+        raise HTTPException(404, "Not found")
+    _apply_contact(x, body)
+    audit(db, user.name, f"Edited contact {x.name}", client_ip(request))
+    db.commit()
+    return records.contact_out(x)
+
+
+@router.delete("/contacts/{cid}")
+def delete_contact(cid: int, request: Request, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    x = db.get(ProviderContact, cid)
+    if not x:
+        raise HTTPException(404, "Not found")
+    audit(db, user.name, f"Removed contact {x.name}", client_ip(request))
+    db.delete(x)
+    db.commit()
+    return {"ok": True}
